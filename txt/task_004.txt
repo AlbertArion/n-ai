@@ -1,0 +1,18 @@
+# Task ID: 4
+# Title: Add Functionality to Create Todos
+# TitleTrans: 添加创建待办事项的功能
+# Status: pending
+# Dependencies: 2 (pending), 3 (pending)
+# Priority: high
+# Description: Implement the ability to add new todo items to the list.
+# DescriptionTrans: 实现向列表中添加新待办事项的能力。
+# Details:
+Create a form input and button to allow users to add new todos. Update the UI and localStorage accordingly.
+
+# DetailsTrans:
+创建一个表单输入框和按钮，允许用户添加新待办事项。相应地更新UI和localStorage。
+
+# Test Strategy:
+Test that new todos are added to the list, displayed in the UI, and saved in localStorage.
+# Test Strategy Trans:
+测试新待办事项是否被添加到列表中，在UI中显示，并保存在localStorage中。
