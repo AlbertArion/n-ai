@@ -5,10 +5,10 @@ const main = async() => {
     try {
         console.log(chalk.blue('🚀 Starting AI-Niuma Task Generator...'));
         
-        const defaultPrdPath = 'txt/prd.txt';
+        const defaultPrdPath = 'new/prd.txt';
         const numTasks = null;
         // const numTasks = options.numTasks ? parseInt(options.numTasks, 10) : null;
-        const outputPath = 'txt/tasks.json';
+        const outputPath = 'new/tasks.json';
         // const outputPath = options.output;
         const knowledgeBasePath = null;
         // const knowledgeBasePath = options.knowledgeBase;

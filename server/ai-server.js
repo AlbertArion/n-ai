@@ -19,6 +19,11 @@ const openai = new OpenAI({
     baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
 });
 
+// `
+
+//   4. Early tasks should focus on setup, core functionality first, then advanced features
+// `
+
 export async function callOpenAI(prdContent, prdPath, numTasks, retryCount = 0, knowledgeBase = null) {
     try {
         log('info', 'Calling OpenAI...');
@@ -54,7 +59,7 @@ export async function callOpenAI(prdContent, prdPath, numTasks, retryCount = 0, 
   1. ${numTasks === null ? 'Create the optimal number of tasks based on the PRD complexity - use your judgment to determine how many tasks are appropriate' : `Create exactly ${numTasks} tasks, numbered from 1 to ${numTasks}`}
   2. Each task should be atomic and focused on a single responsibility
   3. Order tasks logically - consider dependencies and implementation sequence
-  4. Early tasks should focus on setup, core functionality first, then advanced features
+  4. Early tasks should focus on core functionality first, then advanced features
   5. Include clear validation/testing approach for each task
   6. Set appropriate dependency IDs (a task can only depend on tasks with lower IDs)
   7. Assign priority (high/medium/low) based on criticality and dependency order
@@ -72,13 +77,13 @@ export async function callOpenAI(prdContent, prdPath, numTasks, retryCount = 0, 
   15. The testStrategyTrans field should contain a natural, fluent Chinese translation of the English test strategy
   16. Keep all original English content intact in the primary fields (title, description, details, testStrategy)
   17. Ensure all technical terms are correctly translated
-  
+  18. At present, there is no need to generate Git repositories, only focus on generating project code, such as functional files in the src directory
   Expected output format:
   {
     "tasks": [
       {
         "id": 1,
-        "title": "Setup Project Repository",
+        "title": "Create project directory",
         "description": "...",
         ...
       },
@@ -137,24 +142,60 @@ export async function callOpenAI(prdContent, prdPath, numTasks, retryCount = 0, 
 }
 
 const handleRequest = async (prdContent, prdPath, numTasks, maxTokens, systemPrompt, knowledgeBase = null) => {
+    let progressInterval;
     try {
         let fullPrompt = '';
         if (knowledgeBase) {
             fullPrompt = `${systemPrompt}\n\n${knowledgeBase}\n\nHere's the Product Requirements Document (PRD) to break down ${numTasks === null ? 'into appropriate tasks' : `into ${numTasks} tasks`}:\n\n${prdContent}`;
-            log('info', 'Sending request to OpenAI with business knowledge context...');
+            log('info', '正在发送请求到 OpenAI（包含业务知识上下文）...');
         } else {
             fullPrompt = `${systemPrompt}\n\nHere's the Product Requirements Document (PRD) to break down ${numTasks === null ? 'into appropriate tasks' : `into ${numTasks} tasks`}:\n\n${prdContent}`;
-            log('info', 'Sending request to OpenAI...');
+            log('info', '正在发送请求到 OpenAI...');
         }
+        
+        // 启动进度指示器
+        let progressCounter = 0;
+        const progressMessages = [
+            '🔄 正在分析需求文档...',
+            '🤖 AI 正在思考任务结构...',
+            '📝 正在生成任务列表...',
+            '⚡ 即将完成，请稍候...',
+            '🔍 AI 正在优化任务依赖关系...',
+            '✨ 正在完善任务详情...'
+        ];
+        
+        log('info', '🚀 开始生成任务，请耐心等待...');
+        
+        progressInterval = setInterval(() => {
+            const message = progressMessages[progressCounter % progressMessages.length];
+            log('info', message);
+            progressCounter++;
+        }, 3000); // 每3秒输出一次进度
+        
         const response = await openai.chat.completions.create({
             model: 'qwen-max-latest',
             messages: [{ role: 'user', content: fullPrompt }],
         });
+        
+        // 清除进度指示器
+        clearInterval(progressInterval);
+        log('info', '✅ OpenAI 响应已接收，正在处理结果...');
+        
         // 将生成内容写入文件
         fs.writeFileSync('response.txt', response.choices[0].message.content);
-        return processClaudeResponse(response.choices[0].message.content, numTasks, 3, prdContent, prdPath);
+        
+        log('info', '📋 正在解析任务列表...');
+        const result = processClaudeResponse(response.choices[0].message.content, numTasks, 3, prdContent, prdPath);
+        
+        log('info', '🎉 任务生成完成！');
+        return result;
+        
     } catch (error) {
-        log('error', `Error calling OpenAI: ${error.message}`);
+        // 确保清除进度指示器
+        if (progressInterval) {
+            clearInterval(progressInterval);
+        }
+        log('error', `❌ OpenAI 调用出错: ${error.message}`);
         throw new Error(error.message);
     }
 };

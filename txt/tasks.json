@@ -2,17 +2,17 @@
   "tasks": [
     {
       "id": 1,
-      "title": "Setup Project Repository",
-      "titleTrans": "设置项目仓库",
+      "title": "Setup Project",
+      "titleTrans": "设置项目",
       "description": "Initialize a new project repository with necessary files and folder structure.",
-      "descriptionTrans": "初始化一个新的项目仓库，包含必要的文件和文件夹结构。",
+      "descriptionTrans": "初始化一个新的项目，包含必要的文件和文件夹结构。",
       "status": "pending",
       "dependencies": [],
       "priority": "high",
       "details": "Create a new Git repository. Add a README file, .gitignore, and initial folder structure (e.g., src/, assets/).",
-      "detailsTrans": "创建一个新的Git仓库。添加README文件、.gitignore文件以及初始文件夹结构（例如src/、assets/）。",
+      "detailsTrans": "创建一个新的代码仓库。添加README文件、.gitignore文件以及初始文件夹结构（例如src/、assets/）。",
       "testStrategy": "Verify that the repository is initialized correctly and all required files are present.",
-      "testStrategyTrans": "验证仓库是否正确初始化，并确保所有必需的文件都存在。"
+      "testStrategyTrans": "验证前端代码是否正确初始化，并确保所有必需的文件都存在。"
     },
     {
       "id": 2,

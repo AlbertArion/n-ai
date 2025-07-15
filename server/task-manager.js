@@ -27,7 +27,7 @@ export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath =
             knowledgeBase = readKnowledgeBase(knowledgeBasePath);
         }
 
-        // 调用 Gemini 生成任务
+        // 调用 通义千问 生成任务
         const tasksData = await callOpenAI(prdContent, prdPath, numTasks, 0, knowledgeBase);
 
         // 如果提供了知识库路径，保存到元数据中

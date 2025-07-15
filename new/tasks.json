@@ -1,0 +1,137 @@
+{
+  "tasks": [
+    {
+      "id": 1,
+      "title": "Create project directory structure",
+      "titleTrans": "创建项目目录结构",
+      "description": "Set up the initial folder structure for the project, including src, assets, and other necessary directories.",
+      "descriptionTrans": "为项目设置初始文件夹结构，包括 src、assets 和其他必要的目录。",
+      "status": "pending",
+      "dependencies": [],
+      "priority": "high",
+      "details": "Create a root folder named 'NiumaAI' and subfolders such as 'src' for source code, 'assets' for images and styles, and 'docs' for documentation. Ensure proper naming conventions are followed.",
+      "detailsTrans": "创建名为“NiumaAI”的根文件夹，并创建诸如“src”（用于源代码）、“assets”（用于图片和样式）和“docs”（用于文档）等子文件夹。确保遵循适当的命名约定。",
+      "testStrategy": "Verify the folder structure exists and follows the specified naming conventions using manual inspection.",
+      "testStrategyTrans": "通过手动检查验证文件夹结构是否存在并遵循指定的命名约定。"
+    },
+    {
+      "id": 2,
+      "title": "Design HTML structure for homepage",
+      "titleTrans": "设计主页的HTML结构",
+      "description": "Develop the foundational HTML layout for the NiumaAI homepage, including sections like hero banner, features, advantages, and footer.",
+      "descriptionTrans": "开发 NiumaAI 主页的基础 HTML 布局，包括英雄横幅、功能、优势和页脚等部分。",
+      "status": "pending",
+      "dependencies": [
+        1
+      ],
+      "priority": "high",
+      "details": "Use semantic HTML5 tags to create a clean structure. Include placeholders for text content, buttons, and images in sections such as hero, feature highlights, and testimonials.",
+      "detailsTrans": "使用语义化的 HTML5 标签创建简洁的结构。在英雄横幅、功能亮点和用户评价等部分中包含文本内容、按钮和图片的占位符。",
+      "testStrategy": "Manually inspect the HTML file to ensure all required sections are present and properly structured with valid HTML syntax.",
+      "testStrategyTrans": "手动检查 HTML 文件以确保所有必需的部分都存在且结构正确，并具有有效的 HTML 语法。"
+    },
+    {
+      "id": 3,
+      "title": "Add CSS styling for homepage",
+      "titleTrans": "为主页添加CSS样式",
+      "description": "Style the homepage using CSS to achieve an aesthetically pleasing design consistent with the branding of NiumaAI.",
+      "descriptionTrans": "使用 CSS 对主页进行样式设计，实现与 NiumaAI 品牌一致的美观设计。",
+      "status": "pending",
+      "dependencies": [
+        2
+      ],
+      "priority": "high",
+      "details": "Implement responsive design principles to ensure compatibility across devices. Use Flexbox/Grid for layout management and define color schemes, typography, and spacing based on branding guidelines.",
+      "detailsTrans": "实施响应式设计原则，以确保跨设备兼容性。使用 Flexbox/Grid 进行布局管理，并根据品牌指南定义配色方案、排版和间距。",
+      "testStrategy": "Test responsiveness by resizing the browser window and validating that elements adapt correctly. Use tools like Chrome DevTools to verify styling consistency.",
+      "testStrategyTrans": "通过调整浏览器窗口大小来测试响应性，并验证元素是否正确适应。使用 Chrome 开发者工具等工具验证样式一致性。"
+    },
+    {
+      "id": 4,
+      "title": "Write content for homepage",
+      "titleTrans": "撰写主页内容",
+      "description": "Populate the homepage with engaging content describing the product's purpose, features, and competitive advantages.",
+      "descriptionTrans": "用描述产品目的、功能和竞争优势的引人入胜的内容填充主页。",
+      "status": "pending",
+      "dependencies": [
+        2
+      ],
+      "priority": "medium",
+      "details": "Draft copy for sections like hero banner ('Boss is your boss; you are Niuma’s boss'), features (e.g., voice input, AI automation), advantages (e.g., night-time productivity), and call-to-action buttons.",
+      "detailsTrans": "为各个部分起草文案，例如英雄横幅（“老板是你的老板；你是牛马的老板”）、功能（如语音输入、AI 自动化）、优势（如夜间生产力）以及行动号召按钮。",
+      "testStrategy": "Review content for clarity, alignment with brand messaging, and grammatical correctness. Conduct peer reviews if necessary.",
+      "testStrategyTrans": "审查内容的清晰度、与品牌信息的一致性以及语法正确性。如有必要，进行同行评审。"
+    },
+    {
+      "id": 5,
+      "title": "Integrate mobile app mockups into website",
+      "titleTrans": "将移动应用原型集成到网站中",
+      "description": "Include visual representations of the mobile app interface to showcase its capabilities.",
+      "descriptionTrans": "包含移动应用界面的视觉表示，以展示其功能。",
+      "status": "pending",
+      "dependencies": [
+        3
+      ],
+      "priority": "medium",
+      "details": "Embed mockup images or interactive prototypes of the Android/iOS apps within the 'Features' section. Ensure they align visually with the overall design theme.",
+      "detailsTrans": "在“功能”部分嵌入 Android/iOS 应用的模型图片或交互式原型。确保它们在视觉上与整体设计主题保持一致。",
+      "testStrategy": "Validate image loading and alignment. Check interactivity (if applicable) via mouse clicks or touch gestures.",
+      "testStrategyTrans": "验证图像加载和对齐情况。如果适用，通过鼠标点击或触摸手势检查交互性。"
+    },
+    {
+      "id": 6,
+      "title": "Highlight competitive advantages",
+      "titleTrans": "突出竞争优势",
+      "description": "Describe how NiumaAI outperforms traditional solutions in terms of efficiency, cost savings, and ease of use.",
+      "descriptionTrans": "描述 NiumaAI 在效率、成本节约和易用性方面如何优于传统解决方案。",
+      "status": "pending",
+      "dependencies": [
+        4
+      ],
+      "priority": "medium",
+      "details": "Create a dedicated 'Advantages' section comparing NiumaAI with competitors. Emphasize unique selling points like natural language processing, autonomous operations, and seamless integration.",
+      "detailsTrans": "创建一个专门的“优势”部分，将 NiumaAI 与竞争对手进行比较。强调独特的卖点，如自然语言处理、自主操作和无缝集成。",
+      "testStrategy": "Cross-check claims against provided PRD details. Ensure comparisons are factual and supported by evidence.",
+      "testStrategyTrans": "对照提供的 PRD 细节交叉检查声明。确保比较基于事实并有证据支持。"
+    },
+    {
+      "id": 7,
+      "title": "Implement call-to-action functionality",
+      "titleTrans": "实现行动号召功能",
+      "description": "Add interactive elements like signup forms or download links to encourage user engagement.",
+      "descriptionTrans": "添加注册表单或下载链接等交互元素，以鼓励用户参与。",
+      "status": "pending",
+      "dependencies": [
+        3
+      ],
+      "priority": "high",
+      "details": "Insert forms for email subscriptions or lead capture in strategic locations. Style them attractively and ensure smooth submission handling.",
+      "detailsTrans": "在战略位置插入电子邮件订阅或潜在客户捕获表单。使其外观吸引人，并确保提交过程顺畅。",
+      "testStrategy": "Simulate form submissions and validate backend responses (if integrated). Test UI behavior under various scenarios.",
+      "testStrategyTrans": "模拟表单提交并验证后端响应（如果已集成）。在各种场景下测试 UI 行为。"
+    },
+    {
+      "id": 8,
+      "title": "Optimize website performance",
+      "titleTrans": "优化网站性能",
+      "description": "Ensure fast load times and smooth navigation by optimizing assets and code.",
+      "descriptionTrans": "通过优化资源和代码，确保快速加载时间和流畅导航。",
+      "status": "pending",
+      "dependencies": [
+        3,
+        7
+      ],
+      "priority": "medium",
+      "details": "Minify CSS/JS files, compress images, and leverage browser caching. Use tools like Lighthouse to measure improvements.",
+      "detailsTrans": "压缩 CSS/JS 文件、压缩图像并利用浏览器缓存。使用 Lighthouse 等工具衡量改进效果。",
+      "testStrategy": "Run performance audits using Google Lighthouse. Address any identified bottlenecks.",
+      "testStrategyTrans": "使用 Google Lighthouse 运行性能审计。解决任何已识别的瓶颈问题。"
+    }
+  ],
+  "metadata": {
+    "projectName": "NiumaAI Website Development",
+    "totalTasks": 8,
+    "sourceFile": "new/prd.txt",
+    "generatedAt": "2023-10-01"
+  }
+}
