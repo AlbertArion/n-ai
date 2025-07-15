@@ -5,12 +5,15 @@
   "main": "index.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "gemeni": "cd txt && node run-gemeni.js",
+    "gemeni-basic": "cd txt && node test.js"
   },
   "author": "xiaokz",
   "license": "ISC",
   "dependencies": {
     "chalk": "^5.4.1",
+    "node-pty": "^1.0.0",
     "openai": "^5.9.0"
   }
 }
