@@ -18,7 +18,7 @@ if (isWindows) {
 `
 $env:http_proxy="http://127.0.0.1:62424";
 $env:https_proxy="http://127.0.0.1:62424";
-$env:GOOGLE_CLOUD_PROJECT="focal-maker-466005-r8"
+$env:GOOGLE_CLOUD_PROJECT=""
 gemini -y -p "请你打开目录里new文件夹，目录中有个task.json文件，和prd文件，这是我想要实现的任务，task.json是我已经把任务给你拆分，现在帮我完善这个功能，并生成代码，首先你需要在这个目录下按照任务生成代码，并且检查代码是否有报错，且是否符合前端代码规范和项目要求。"`;
 
     command = 'powershell.exe';
