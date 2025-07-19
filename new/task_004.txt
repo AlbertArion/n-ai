@@ -1,0 +1,18 @@
+# Task ID: 4
+# Title: Write introductory content for the homepage
+# TitleTrans: 为主页编写介绍性内容
+# Status: pending
+# Dependencies: 2 (pending)
+# Priority: medium
+# Description: Draft the text explaining the purpose and benefits of NiúMǎ AI.
+# DescriptionTrans: 起草说明牛马AI目的和优势的文字内容。
+# Details:
+Include sections like 'About Us', 'How It Works', and 'Advantages'. Use concise and engaging language.
+
+# DetailsTrans:
+包括“关于我们”、“工作原理”和“优势”等部分。使用简洁且吸引人的语言。
+
+# Test Strategy:
+Review content for clarity, grammar, and alignment with the PRD goals.
+# Test Strategy Trans:
+审查内容的清晰度、语法以及与PRD目标的一致性。

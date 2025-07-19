@@ -7,13 +7,21 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "gemeni": "cd txt && node run-gemeni.js",
-    "gemeni-basic": "cd txt && node test.js"
+    "gemeni-basic": "cd txt && node test.js",
+    "voice": "node server/voice-server.js",
+    "frontend": "node server/frontend-server.js",
+    "dev": "concurrently \"npm run frontend\" \"npm run voice\""
   },
   "author": "xiaokz",
   "license": "ISC",
   "dependencies": {
     "chalk": "^5.4.1",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
     "node-pty": "^1.0.0",
     "openai": "^5.9.0"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0"
   }
 }

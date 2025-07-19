@@ -15,7 +15,7 @@ import OpenAI from 'openai';
 
 const openai = new OpenAI({
     // 若没有配置环境变量，请用百炼API Key将下行替换为：apiKey: "sk-xxx",
-    apiKey: "",
+    apiKey: "sk-94f7879f91794dc38fbb0d63f6456de9",
     baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
 });
 

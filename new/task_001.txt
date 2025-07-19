@@ -1,0 +1,18 @@
+# Task ID: 1
+# Title: Set up project directory structure
+# TitleTrans: 设置项目目录结构
+# Status: pending
+# Dependencies: None
+# Priority: high
+# Description: Create the initial file and folder structure for the NiúMǎ AI project.
+# DescriptionTrans: 为牛马AI项目创建初始的文件和文件夹结构。
+# Details:
+Create a root directory named 'NiúMǎ AI' and subdirectories: 'src', 'assets', 'styles', and 'docs'. Place index.html in the root.
+
+# DetailsTrans:
+创建一个名为“牛马AI”的根目录，并在其中创建子目录：'src'、'assets'、'styles' 和 'docs'。将index.html放在根目录中。
+
+# Test Strategy:
+Verify that all directories and files are created correctly and accessible.
+# Test Strategy Trans:
+验证所有目录和文件是否正确创建且可访问。

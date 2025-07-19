@@ -1,0 +1,18 @@
+# Task ID: 2
+# Title: Design basic HTML structure for the homepage
+# TitleTrans: 为主页设计基本HTML结构
+# Status: pending
+# Dependencies: 1 (pending)
+# Priority: high
+# Description: Create the foundational HTML layout for the NiúMǎ AI website.
+# DescriptionTrans: 为牛马AI网站创建基础HTML布局。
+# Details:
+Include <header>, <main>, and <footer> sections with placeholders for content. Add meta tags for SEO and responsive design.
+
+# DetailsTrans:
+包括<header>、<main>和<footer>部分，并为内容添加占位符。添加SEO和响应式设计的meta标签。
+
+# Test Strategy:
+Check that the HTML structure is valid using an HTML validator tool.
+# Test Strategy Trans:
+使用HTML验证工具检查HTML结构是否有效。

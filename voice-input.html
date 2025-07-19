@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>语音输入转文字</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+            padding: 30px;
+            width: 100%;
+            max-width: 500px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .voice-controls {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 30px;
+        }
+
+        .record-btn {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            border: none;
+            background: linear-gradient(135deg, #ff6b6b, #ee5a24);
+            color: white;
+            font-size: 24px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .record-btn:hover {
+            transform: scale(1.05);
+            box-shadow: 0 10px 20px rgba(255, 107, 107, 0.3);
+        }
+
+        .record-btn.recording {
+            background: linear-gradient(135deg, #ff4757, #c44569);
+            animation: pulse 1.5s infinite;
+        }
+
+        .record-btn.recording::before {
+            content: '';
+            position: absolute;
+            width: 100px;
+            height: 100px;
+            border: 2px solid rgba(255, 71, 87, 0.3);
+            border-radius: 50%;
+            animation: ripple 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); }
+        }
+
+        @keyframes ripple {
+            0% { transform: scale(1); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+
+        .status {
+            text-align: center;
+            margin-bottom: 20px;
+            min-height: 20px;
+        }
+
+        .status-text {
+            color: #666;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .status-text.recording {
+            color: #ff4757;
+            font-weight: 500;
+        }
+
+        .text-area {
+            margin-bottom: 20px;
+        }
+
+        .text-input {
+            width: 100%;
+            min-height: 120px;
+            padding: 15px;
+            border: 2px solid #e1e8ed;
+            border-radius: 12px;
+            font-size: 16px;
+            line-height: 1.5;
+            resize: vertical;
+            transition: border-color 0.3s ease;
+            font-family: inherit;
+        }
+
+        .text-input:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        .text-input:disabled {
+            background-color: #f8f9fa;
+            color: #666;
+        }
+
+        .text-input:not(:disabled) {
+            background-color: white;
+            color: #333;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            color: white;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 16px rgba(102, 126, 234, 0.3);
+        }
+
+        .btn-secondary {
+            background: #f8f9fa;
+            color: #666;
+            border: 1px solid #e1e8ed;
+        }
+
+        .btn-secondary:hover:not(:disabled) {
+            background: #e9ecef;
+        }
+
+        .btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+            transform: none !important;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            margin: 20px 0;
+        }
+
+        .loading.show {
+            display: block;
+        }
+
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 2px solid #f3f3f3;
+            border-top: 2px solid #667eea;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 8px;
+            border-left: 4px solid #28a745;
+        }
+
+        .result.success {
+            border-left-color: #28a745;
+            background: #d4edda;
+        }
+
+        .result.error {
+            border-left-color: #dc3545;
+            background: #f8d7da;
+        }
+
+        .result h4 {
+            margin-bottom: 8px;
+            color: #333;
+        }
+
+        .result p {
+            color: #666;
+            font-size: 14px;
+        }
+
+        @media (max-width: 480px) {
+            .container {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            .header h1 {
+                font-size: 20px;
+            }
+
+            .record-btn {
+                width: 70px;
+                height: 70px;
+                font-size: 20px;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .btn {
+                padding: 15px 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 语音输入转文字</h1>
+            <p>点击录音按钮开始语音输入，支持实时转文字，可手动编辑内容</p>
+        </div>
+
+        <div class="voice-controls">
+            <button class="record-btn" id="recordBtn" title="点击开始录音">
+                🎤
+            </button>
+        </div>
+
+        <div class="status">
+            <div class="status-text" id="statusText">点击录音按钮开始</div>
+        </div>
+
+        <div class="text-area">
+            <textarea 
+                class="text-input" 
+                id="textInput" 
+                placeholder="语音转文字的内容将显示在这里，您可以手动编辑..."
+            ></textarea>
+        </div>
+
+        <div class="controls">
+            <button class="btn btn-secondary" id="clearBtn">
+                🗑️ 清空
+            </button>
+            <button class="btn btn-primary" id="sendBtn" disabled>
+                📤 发送到PRD
+            </button>
+        </div>
+
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <span>正在处理中...</span>
+        </div>
+
+        <div class="result" id="result" style="display: none;"></div>
+    </div>
+
+    <script>
+        class VoiceInput {
+            constructor() {
+                this.isRecording = false;
+                this.mediaRecorder = null;
+                this.audioChunks = [];
+                this.recognition = null;
+                
+                this.initElements();
+                this.initSpeechRecognition();
+                this.bindEvents();
+            }
+
+            initElements() {
+                this.recordBtn = document.getElementById('recordBtn');
+                this.statusText = document.getElementById('statusText');
+                this.textInput = document.getElementById('textInput');
+                this.clearBtn = document.getElementById('clearBtn');
+                this.sendBtn = document.getElementById('sendBtn');
+                this.loading = document.getElementById('loading');
+                this.result = document.getElementById('result');
+            }
+
+            initSpeechRecognition() {
+                if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+                    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+                    this.recognition = new SpeechRecognition();
+                    
+                    this.recognition.continuous = true;
+                    this.recognition.interimResults = true;
+                    this.recognition.lang = 'zh-CN';
+                    
+                    this.recognition.onstart = () => {
+                        this.updateStatus('正在录音，请说话...', true);
+                    };
+                    
+                    this.recognition.onresult = (event) => {
+                        let finalTranscript = '';
+                        let interimTranscript = '';
+                        
+                        for (let i = event.resultIndex; i < event.results.length; i++) {
+                            const transcript = event.results[i][0].transcript;
+                            if (event.results[i].isFinal) {
+                                finalTranscript += transcript;
+                            } else {
+                                interimTranscript += transcript;
+                            }
+                        }
+                        
+                        if (finalTranscript) {
+                            this.textInput.value += finalTranscript + ' ';
+                            this.enableSendButton();
+                        }
+                    };
+                    
+                    this.recognition.onerror = (event) => {
+                        console.error('语音识别错误:', event.error);
+                        this.updateStatus('语音识别出错，请重试');
+                        this.stopRecording();
+                    };
+                    
+                    this.recognition.onend = () => {
+                        if (this.isRecording) {
+                            // 如果还在录音状态，重新开始
+                            this.recognition.start();
+                        } else {
+                            this.updateStatus('录音已停止');
+                        }
+                    };
+                } else {
+                    this.updateStatus('您的浏览器不支持语音识别功能');
+                    this.recordBtn.disabled = true;
+                }
+            }
+
+            bindEvents() {
+                this.recordBtn.addEventListener('click', () => {
+                    if (this.isRecording) {
+                        this.stopRecording();
+                    } else {
+                        this.startRecording();
+                    }
+                });
+
+                this.clearBtn.addEventListener('click', () => {
+                    this.clearText();
+                });
+
+                this.sendBtn.addEventListener('click', () => {
+                    this.sendToServer();
+                });
+
+                // 监听文本变化
+                this.textInput.addEventListener('input', () => {
+                    this.enableSendButton();
+                });
+            }
+
+            startRecording() {
+                if (!this.recognition) return;
+                
+                this.isRecording = true;
+                this.recordBtn.classList.add('recording');
+                this.recordBtn.innerHTML = '⏹️';
+                this.recordBtn.title = '点击停止录音';
+                
+                this.recognition.start();
+            }
+
+            stopRecording() {
+                if (!this.recognition) return;
+                
+                this.isRecording = false;
+                this.recordBtn.classList.remove('recording');
+                this.recordBtn.innerHTML = '🎤';
+                this.recordBtn.title = '点击开始录音';
+                
+                this.recognition.stop();
+            }
+
+            updateStatus(message, isRecording = false) {
+                this.statusText.textContent = message;
+                this.statusText.className = 'status-text' + (isRecording ? ' recording' : '');
+            }
+
+            clearText() {
+                this.textInput.value = '';
+                this.disableSendButton();
+                this.hideResult();
+            }
+
+            enableSendButton() {
+                this.sendBtn.disabled = !this.textInput.value.trim();
+            }
+
+            disableSendButton() {
+                this.sendBtn.disabled = true;
+            }
+
+            showLoading() {
+                this.loading.classList.add('show');
+                this.sendBtn.disabled = true;
+            }
+
+            hideLoading() {
+                this.loading.classList.remove('show');
+                this.enableSendButton();
+            }
+
+            showResult(message, isSuccess = true) {
+                this.result.style.display = 'block';
+                this.result.className = 'result ' + (isSuccess ? 'success' : 'error');
+                this.result.innerHTML = `
+                    <h4>${isSuccess ? '✅ 发送成功' : '❌ 发送失败'}</h4>
+                    <p>${message}</p>
+                `;
+            }
+
+            hideResult() {
+                this.result.style.display = 'none';
+            }
+
+            async sendToServer() {
+                const text = this.textInput.value.trim();
+                if (!text) return;
+
+                this.showLoading();
+                this.hideResult();
+
+                try {
+                    const response = await fetch('http://localhost:3001/api/voice-to-prd', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ text })
+                    });
+
+                    const result = await response.json();
+
+                    if (response.ok) {
+                        this.showResult('语音内容已成功添加到PRD文档中', true);
+                        this.clearText();
+                    } else {
+                        this.showResult(result.error || '发送失败，请重试', false);
+                    }
+                } catch (error) {
+                    console.error('发送失败:', error);
+                    this.showResult('网络错误，请检查连接后重试', false);
+                } finally {
+                    this.hideLoading();
+                }
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            new VoiceInput();
+        });
+    </script>
+</body>
+</html> 
