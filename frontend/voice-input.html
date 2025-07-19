@@ -81,6 +81,10 @@
             animation: pulse 1.5s infinite;
         }
 
+        .record-btn.wechat {
+            background: linear-gradient(135deg, #28a745, #20c997);
+        }
+
         .record-btn.recording::before {
             content: '';
             position: absolute;
@@ -116,6 +120,11 @@
 
         .status-text.recording {
             color: #ff4757;
+            font-weight: 500;
+        }
+
+        .status-text.wechat {
+            color: #28a745;
             font-weight: 500;
         }
 
@@ -252,6 +261,17 @@
             font-size: 14px;
         }
 
+        .wechat-tip {
+            background: #e8f5e8;
+            border: 1px solid #28a745;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+            color: #28a745;
+            font-size: 14px;
+        }
+
         @media (max-width: 480px) {
             .container {
                 padding: 20px;
@@ -281,8 +301,12 @@
 <body>
     <div class="container">
         <div class="header">
-            <h1>🎤 语音输入转文字</h1>
-            <p>点击录音按钮开始语音输入，支持实时转文字，可手动编辑内容</p>
+            <h1 id="pageTitle">🎤 语音输入转文字</h1>
+            <p id="pageDesc">点击录音按钮开始语音输入，支持实时转文字，可手动编辑内容</p>
+        </div>
+
+        <div id="wechatTip" class="wechat-tip" style="display: none;">
+            💡 微信环境提示：请直接输入文字，或使用微信自带的语音输入法
         </div>
 
         <div class="voice-controls">
@@ -327,10 +351,17 @@
                 this.mediaRecorder = null;
                 this.audioChunks = [];
                 this.recognition = null;
+                this.isWeChat = this.detectWeChat();
                 
                 this.initElements();
                 this.initSpeechRecognition();
                 this.bindEvents();
+                this.initWeChatMode();
+            }
+
+            detectWeChat() {
+                const ua = navigator.userAgent.toLowerCase();
+                return ua.includes("micromessenger") || ua.includes("wechat");
             }
 
             initElements() {
@@ -341,9 +372,28 @@
                 this.sendBtn = document.getElementById('sendBtn');
                 this.loading = document.getElementById('loading');
                 this.result = document.getElementById('result');
+                this.pageTitle = document.getElementById('pageTitle');
+                this.pageDesc = document.getElementById('pageDesc');
+                this.wechatTip = document.getElementById('wechatTip');
+            }
+
+            initWeChatMode() {
+                if (this.isWeChat) {
+                    this.pageTitle.innerHTML = '📝 文字输入转PRD';
+                    this.pageDesc.textContent = '微信环境：请直接输入文字，或使用微信语音输入法';
+                    this.wechatTip.style.display = 'block';
+                    this.recordBtn.innerHTML = '📝';
+                    this.recordBtn.title = '微信环境：点击输入文字';
+                    this.recordBtn.classList.add('wechat');
+                    this.updateStatus('微信环境：请直接输入文字', false, true);
+                }
             }
 
             initSpeechRecognition() {
+                if (this.isWeChat) {
+                    return; // 微信环境不初始化语音识别
+                }
+
                 if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
                     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
                     this.recognition = new SpeechRecognition();
@@ -397,6 +447,11 @@
 
             bindEvents() {
                 this.recordBtn.addEventListener('click', () => {
+                    if (this.isWeChat) {
+                        this.focusTextInput();
+                        return;
+                    }
+                    
                     if (this.isRecording) {
                         this.stopRecording();
                     } else {
@@ -419,7 +474,7 @@
             }
 
             startRecording() {
-                if (!this.recognition) return;
+                if (!this.recognition || this.isWeChat) return;
                 
                 this.isRecording = true;
                 this.recordBtn.classList.add('recording');
@@ -430,7 +485,7 @@
             }
 
             stopRecording() {
-                if (!this.recognition) return;
+                if (!this.recognition || this.isWeChat) return;
                 
                 this.isRecording = false;
                 this.recordBtn.classList.remove('recording');
@@ -440,9 +495,16 @@
                 this.recognition.stop();
             }
 
-            updateStatus(message, isRecording = false) {
+            updateStatus(message, isRecording = false, isWeChat = false) {
                 this.statusText.textContent = message;
-                this.statusText.className = 'status-text' + (isRecording ? ' recording' : '');
+                this.statusText.className = 'status-text' + 
+                    (isRecording ? ' recording' : '') + 
+                    (isWeChat ? ' wechat' : '');
+            }
+
+            focusTextInput() {
+                this.textInput.focus();
+                this.updateStatus('微信环境：请直接输入文字，或使用微信语音输入法', false, true);
             }
 
             clearText() {
@@ -490,7 +552,7 @@
                 this.hideResult();
 
                 try {
-                    const response = await fetch('http://localhost:3001/api/voice-to-prd', {
+                    const response = await fetch('/api/voice-to-prd', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
@@ -521,4 +583,4 @@
         });
     </script>
 </body>
-</html> 
+</html>

@@ -9,7 +9,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = 3001;
 
 // 中间件
 app.use(cors({
@@ -180,8 +180,8 @@ app.use((req, res) => {
 
 // 启动服务器
 app.listen(PORT, () => {
-    log('info', `🚀 语音输入API服务器已启动，端口: ${PORT}`);
-    log('info', `🔗 API地址: http://localhost:${PORT}`);
+    log('info', `🚀 前端服务器已启动，端口: ${PORT}`);
+    log('info', `🔗 访问地址: http://localhost:${PORT}`);
     log('info', `📱 前端页面: http://localhost:3000`);
 });
 

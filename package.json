@@ -9,7 +9,7 @@
     "gemeni": "cd txt && node run-gemeni.js",
     "gemeni-basic": "cd txt && node test.js",
     "voice": "node server/voice-server.js",
-    "frontend": "node server/frontend-server.js",
+    "frontend": "node server/voice-server.js",
     "dev": "concurrently \"npm run frontend\" \"npm run voice\""
   },
   "author": "xiaokz",

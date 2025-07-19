@@ -1,6 +1,6 @@
 #!/bin/bash
 
-echo "🎤 启动语音输入转文字服务..."
+echo "🌐 启动语音服务器..."
 echo ""
 
 # 检查Node.js是否安装
@@ -27,13 +27,20 @@ if ! npm list express &> /dev/null; then
     npm install express
 fi
 
-echo "🚀 启动前后端服务器..."
-echo "📱 前端地址: http://localhost:3000"
-echo "🔗 API地址: http://localhost:3001"
-echo "🎤 语音输入页面: http://localhost:3000/voice-input.html"
+# 检查端口3001是否被占用
+if lsof -Pi :3001 -sTCP:LISTEN -t >/dev/null ; then
+    echo "⚠️  警告: 端口3001已被占用"
+    echo "正在停止占用端口的进程..."
+    lsof -ti:3001 | xargs kill -9 2>/dev/null || true
+    sleep 2
+fi
+
+echo "🚀 启动语音服务器..."
+echo "📱 访问地址: http://localhost:3001"
+echo "🔗 API服务器: http://localhost:3001 (需要单独启动)"
 echo ""
 echo "按 Ctrl+C 停止服务器"
 echo ""
 
-# 启动前后端服务器
-npm run dev 
+# 启动语音服务器
+node server/voice-server.js
