@@ -4,12 +4,18 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 import { log } from './utils.js';
 import cors from 'cors';
+import ProjectClassifier from './project-classifier.js';
+import PRDEnhancer from './prd-enhancer.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
 const PORT = 3001;
+
+// 初始化项目分类器和PRD增强器
+const projectClassifier = new ProjectClassifier();
+const prdEnhancer = new PRDEnhancer();
 
 // 中间件
 app.use(cors({
@@ -30,7 +36,7 @@ app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'voice-input.html'));
 });
 
-// 语音转文字API
+// 语音转文字API - 增强版（支持项目分类）
 app.post('/api/voice-to-prd', async (req, res) => {
     try {
         const { text } = req.body;
@@ -44,67 +50,30 @@ app.post('/api/voice-to-prd', async (req, res) => {
 
         log('info', `收到语音转文字内容: ${text.substring(0, 100)}...`);
 
-        // 查找PRD文件
-        const prdFiles = [
-            'new/prd.txt',
-            'txt/prd.txt',
-            'prd.txt'
-        ];
+        // 使用PRD增强器处理需求
+        const enhancementResult = prdEnhancer.enhanceRequirement(text);
 
-        let prdPath = null;
-        for (const file of prdFiles) {
-            if (fs.existsSync(path.join(__dirname, '..', file))) {
-                prdPath = file;
-                break;
-            }
+        if (!enhancementResult.success) {
+            return res.status(500).json({
+                success: false,
+                error: enhancementResult.error || '处理需求失败'
+            });
         }
 
-        if (!prdPath) {
-            // 如果PRD文件不存在，创建一个新的
-            prdPath = 'new/prd.txt';
-            const prdDir = path.dirname(path.join(__dirname, '..', prdPath));
-            if (!fs.existsSync(prdDir)) {
-                fs.mkdirSync(prdDir, { recursive: true });
-            }
-        }
-
-        const fullPrdPath = path.join(__dirname, '..', prdPath);
-        
-        // 读取现有PRD内容
-        let prdContent = '';
-        if (fs.existsSync(fullPrdPath)) {
-            prdContent = fs.readFileSync(fullPrdPath, 'utf-8');
-        }
-
-        // 添加时间戳和语音内容
-        const timestamp = new Date().toLocaleString('zh-CN', {
-            year: 'numeric',
-            month: '2-digit',
-            day: '2-digit',
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit'
-        });
-
-        const voiceEntry = `
-## 语音输入 - ${timestamp}
-
-${text}
-
----
-`;
-
-        // 将语音内容添加到PRD文件末尾
-        const updatedContent = prdContent + voiceEntry;
-        fs.writeFileSync(fullPrdPath, updatedContent, 'utf-8');
-
-        log('info', `语音内容已成功添加到PRD文件: ${prdPath}`);
+        log('info', `需求已成功分类并添加到PRD文件`);
+        log('info', `匹配项目: ${enhancementResult.classification.matchedProject?.displayName || '无匹配'}`);
+        log('info', `匹配度: ${(enhancementResult.classification.confidence * 100).toFixed(1)}%`);
 
         res.json({
             success: true,
-            message: '语音内容已成功添加到PRD文档',
-            prdPath: prdPath,
-            timestamp: timestamp
+            message: '语音内容已成功分类并添加到PRD文档',
+            classification: {
+                matchedProject: enhancementResult.classification.matchedProject?.displayName || '无匹配项目',
+                confidence: enhancementResult.classification.confidence,
+                reason: enhancementResult.classification.reason
+            },
+            prdPath: enhancementResult.saveResult.filePath,
+            timestamp: new Date().toLocaleString('zh-CN')
         });
 
     } catch (error) {
@@ -119,28 +88,19 @@ ${text}
 // 获取PRD内容API
 app.get('/api/prd', (req, res) => {
     try {
-        const prdFiles = [
-            'new/prd.txt',
-            'txt/prd.txt',
-            'prd.txt'
-        ];
-
-        let prdContent = '';
-        let prdPath = null;
-
-        for (const file of prdFiles) {
-            const fullPath = path.join(__dirname, '..', file);
-            if (fs.existsSync(fullPath)) {
-                prdContent = fs.readFileSync(fullPath, 'utf-8');
-                prdPath = file;
-                break;
-            }
+        const prdResult = prdEnhancer.getPRDContent();
+        
+        if (!prdResult.success) {
+            return res.status(500).json({
+                success: false,
+                error: prdResult.error || '获取PRD内容失败'
+            });
         }
 
         res.json({
             success: true,
-            content: prdContent,
-            path: prdPath
+            content: prdResult.content,
+            path: prdResult.path
         });
 
     } catch (error) {
@@ -148,6 +108,105 @@ app.get('/api/prd', (req, res) => {
         res.status(500).json({
             success: false,
             error: '获取PRD内容失败'
+        });
+    }
+});
+
+// 项目分类API
+app.post('/api/classify-requirement', (req, res) => {
+    try {
+        const { requirement } = req.body;
+        
+        if (!requirement || typeof requirement !== 'string') {
+            return res.status(400).json({
+                success: false,
+                error: '请提供有效的需求内容'
+            });
+        }
+
+        const classification = projectClassifier.classifyRequirement(requirement);
+        
+        res.json({
+            success: true,
+            classification: classification
+        });
+
+    } catch (error) {
+        log('error', `项目分类时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '项目分类失败'
+        });
+    }
+});
+
+// 获取所有项目信息API
+app.get('/api/projects', (req, res) => {
+    try {
+        const projects = projectClassifier.getAllProjects();
+        
+        res.json({
+            success: true,
+            projects: projects
+        });
+
+    } catch (error) {
+        log('error', `获取项目信息时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '获取项目信息失败'
+        });
+    }
+});
+
+// 获取PRD统计信息API
+app.get('/api/prd/stats', (req, res) => {
+    try {
+        const stats = prdEnhancer.getPRDStats();
+        
+        if (!stats.success) {
+            return res.status(500).json({
+                success: false,
+                error: stats.error || '获取统计信息失败'
+            });
+        }
+
+        res.json({
+            success: true,
+            stats: stats.stats
+        });
+
+    } catch (error) {
+        log('error', `获取PRD统计信息时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '获取统计信息失败'
+        });
+    }
+});
+
+// 清空PRD文档API
+app.delete('/api/prd', (req, res) => {
+    try {
+        const clearResult = prdEnhancer.clearPRD();
+        
+        if (!clearResult.success) {
+            return res.status(500).json({
+                success: false,
+                error: clearResult.error || '清空PRD文档失败'
+            });
+        }
+
+        res.json({
+            success: true,
+            message: clearResult.message
+        });
+
+    } catch (error) {
+        log('error', `清空PRD文档时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '清空PRD文档失败'
         });
     }
 });
