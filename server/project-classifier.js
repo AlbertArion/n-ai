@@ -204,7 +204,11 @@ class ProjectClassifier {
             displayName: project.displayName,
             description: project.description,
             port: project.port,
-            apiPort: project.apiPort
+            apiPort: project.apiPort,
+            localPath: project.localPath,
+            preview: project.preview,
+            techStack: project.techStack,
+            features: project.features
         }));
     }
 

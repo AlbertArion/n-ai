@@ -69,6 +69,9 @@ app.post('/api/voice-to-prd', async (req, res) => {
             message: '语音内容已成功分类并添加到PRD文档',
             classification: {
                 matchedProject: enhancementResult.classification.matchedProject?.displayName || '无匹配项目',
+                projectDescription: enhancementResult.classification.matchedProject?.description || '暂无项目简介',
+                preview: enhancementResult.classification.matchedProject?.preview || null,
+                localPath: enhancementResult.classification.matchedProject?.localPath || null,
                 confidence: enhancementResult.classification.confidence,
                 reason: enhancementResult.classification.reason
             },

@@ -101,6 +101,16 @@ class PRDEnhancer {
         info += `🎯 匹配度: ${(classification.confidence * 100).toFixed(1)}%\n`;
         info += `🔍 匹配原因: ${classification.reason}\n`;
         
+        // 项目路径信息
+        if (project.localPath) {
+            info += `📂 本地路径: ${project.localPath}\n`;
+        }
+        
+        // 预览地址
+        if (project.preview) {
+            info += `🔗 预览地址: ${project.preview}\n`;
+        }
+        
         if (project.port) {
             info += `🌐 前端端口: ${project.port}\n`;
         }

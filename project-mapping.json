@@ -3,7 +3,7 @@
     {
       "name": "agent",
       "displayName": "血管介入智能知识平台",
-      "description": "专为血管介入医学领域设计的现代化智能知识管理和问答平台",
+      "description": "一个专为血管介入医学领域设计的现代化智能知识管理和问答平台，基于Vue3 + TypeScript + Flask技术栈构建，支持多角色用户管理、智能问答、产品知识库、会议管理等功能",
       "keywords": [
         "血管介入", "智能问答", "知识管理", "医学知识库", "产品知识库",
         "会议管理", "多角色用户", "管理员", "厂家用户", "普通用户",
@@ -22,12 +22,14 @@
       ],
       "techStack": ["Vue3", "TypeScript", "Flask", "SQLAlchemy", "JWT"],
       "port": 8081,
-      "apiPort": 5001
+      "apiPort": 5001,
+      "preview": "http://agent.datalumina.cn",
+      "localPath": "/Users/gaohaoran/workspace/geminicli/agent"
     },
     {
       "name": "allinone",
       "displayName": "医疗健康管理平台",
-      "description": "基于Vue3的现代化医疗健康管理平台，提供全面的健康服务体验",
+      "description": "基于Vue3的现代化医疗健康管理平台，提供全面的健康服务体验。这是一个专为医疗机构设计的综合性健康管理平台，集成了智能问答、健康管理、医生咨询、随访管理等功能，旨在为用户提供便捷、专业的医疗服务体验",
       "keywords": [
         "医疗健康", "健康管理", "智能问答", "医生咨询", "随访管理",
         "用户首页", "个人中心", "AI智能助手", "在线咨询", "微信登录",
@@ -45,12 +47,13 @@
         "医院管理"
       ],
       "techStack": ["Vue3", "Naive UI", "Vite", "Markdown-it", "VConsole"],
-      "port": 5173
+      "port": 5173,
+      "localPath": "/Users/gaohaoran/workspace/geminicli/allinone"
     },
     {
       "name": "ultras",
       "displayName": "颈动脉彩超预诊断系统",
-      "description": "基于AI的智能颈动脉超声诊断平台，集成图像分析、RF数据处理和栓子检测功能",
+      "description": "基于AI的智能颈动脉超声诊断平台，结合了传统B超图像分析和先进的RF（射频）数据处理技术，集成图像分析、RF数据处理和栓子检测功能",
       "keywords": [
         "颈动脉", "彩超", "超声诊断", "AI诊断", "图像分析", "RF数据",
         "栓子检测", "斑块检测", "血管参数", "IMT", "内径", "狭窄程度",
@@ -71,7 +74,8 @@
       ],
       "techStack": ["FastAPI", "OpenCV", "TensorFlow", "Vue3", "Vite"],
       "port": 3000,
-      "apiPort": 8000
+      "apiPort": 8000,
+      "localPath": "/Users/gaohaoran/workspace/geminicli/ultras"
     },
     {
       "name": "webfront",
@@ -97,7 +101,9 @@
         "系统集成"
       ],
       "techStack": ["Vue3", "Vite", "Naive UI", "Pinia", "Tailwind CSS"],
-      "port": 5173
+      "port": 5173,
+      "preview": "https://preview.chatmed.online/",
+      "localPath": "/Users/gaohaoran/workspace/geminicli/webfront"
     },
     {
       "name": "niuma",
@@ -122,7 +128,8 @@
       ],
       "techStack": ["Express", "Node.js", "Web Speech API", "HTML5", "CSS3"],
       "port": 3000,
-      "apiPort": 3001
+      "apiPort": 3001,
+      "localPath": "/Users/gaohaoran/workspace/geminicli/niuma"
     }
   ],
   "mappingRules": {

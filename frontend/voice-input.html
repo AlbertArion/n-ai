@@ -552,7 +552,7 @@
                 this.hideResult();
 
                 try {
-                    const response = await fetch('/api/voice-to-prd', {
+                    const response = await fetch('http://localhost:3001/api/voice-to-prd', {
                         method: 'POST',
                         headers: {
                             'Content-Type': 'application/json',
