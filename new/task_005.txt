@@ -1,18 +1,18 @@
 # Task ID: 5
-# Title: Implement auto-save functionality for voice-to-text data
-# TitleTrans: 实现语音转文字数据的自动保存功能
+# Title: Implement responsive design for the 'Tender Notifications' module
+# TitleTrans: 为“招标通知”模块实现响应式设计
 # Status: pending
-# Dependencies: 4 (pending)
+# Dependencies: 2 (pending), 4 (pending)
 # Priority: medium
-# Description: Automatically save the converted text data to the database without requiring explicit user action.
-# DescriptionTrans: 自动将转换后的文本数据保存到数据库，无需用户明确操作。
+# Description: Ensure the tender notifications section adapts to different screen sizes and devices.
+# DescriptionTrans: 确保招标通知部分适应不同的屏幕尺寸和设备。
 # Details:
-Set up a service layer that periodically saves the text data to the database using a background task or API call.
+Use CSS media queries or a responsive framework to make the `TenderNotifications` component adapt to mobile, tablet, and desktop views.
 
 # DetailsTrans:
-设置服务层，通过后台任务或API调用定期将文本数据保存到数据库。
+使用 CSS 媒体查询或响应式框架，使 `TenderNotifications` 组件适应移动设备、平板电脑和桌面视图。
 
 # Test Strategy:
-Trigger voice input, wait for the auto-save interval, and check the database to confirm the data is saved correctly.
+Test the responsiveness by resizing the browser window and using emulators for various devices.
 # Test Strategy Trans:
-触发语音输入，等待自动保存间隔，并检查数据库以确认数据已正确保存。
+通过调整浏览器窗口大小并使用各种设备的模拟器来测试响应能力。

@@ -6,6 +6,7 @@ import { log } from './utils.js';
 import cors from 'cors';
 import ProjectClassifier from './project-classifier.js';
 import PRDEnhancer from './prd-enhancer.js';
+import processDemoRoutes from './processDemoRoutes.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -23,7 +24,6 @@ app.use(cors({
     credentials: true
 }));
 app.use(express.json());
-app.use(express.static(path.join(__dirname, '..')));
 
 // 日志中间件
 app.use((req, res, next) => {
@@ -31,10 +31,20 @@ app.use((req, res, next) => {
     next();
 });
 
+// 静态文件服务
+app.use(express.static(path.join(__dirname, '..')));
+app.use('/process-demo', express.static(path.join(__dirname, '..', 'src', 'process-demo')));
+
 // 主页路由
 app.get('/', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'voice-input.html'));
 });
+
+// Process Demo模块路由
+app.get('/process-demo', (req, res) => {
+    res.sendFile(path.join(__dirname, '..', 'src', 'process-demo', 'index.html'));
+});
+app.use('/process-demo/api', processDemoRoutes);
 
 // 语音转文字API - 增强版（支持项目分类）
 app.post('/api/voice-to-prd', async (req, res) => {
@@ -187,6 +197,22 @@ app.get('/api/prd/stats', (req, res) => {
         });
     }
 });
+
+// Process Demo模块路由
+app.get('/process-demo', (req, res) => {
+    const filePath = path.join(__dirname, '..', 'src', 'process-demo', 'index.html');
+    console.log('Attempting to serve file:', filePath);
+    res.sendFile(filePath, (err) => {
+        if (err) {
+            console.error('Error serving file:', err);
+            res.status(500).json({
+                success: false,
+                error: '无法提供文件'
+            });
+        }
+    });
+});
+app.use('/process-demo/api', processDemoRoutes);
 
 // 清空PRD文档API
 app.delete('/api/prd', (req, res) => {

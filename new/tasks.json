@@ -2,104 +2,89 @@
   "tasks": [
     {
       "id": 1,
-      "title": "Set up project directory structure for the new module",
-      "titleTrans": "为新模块设置项目目录结构",
-      "description": "Create a dedicated folder and subfolders for the 'Process Demonstration' module within the niuma-preview project.",
-      "descriptionTrans": "在niuma-preview项目中为“流程演示”模块创建专用文件夹及子文件夹。",
+      "title": "Create a new component for the 'Tender Notifications' module",
+      "titleTrans": "为“招标通知”模块创建新组件",
+      "description": "Develop a new Vue3 component to display tender notifications in the manufacturer's zone above.",
+      "descriptionTrans": "开发一个新的 Vue3 组件，用于在厂家专区上方显示招标通知。",
       "status": "pending",
       "dependencies": [],
       "priority": "high",
-      "details": "Create a folder named 'process-demo' inside the src directory. Add subfolders like controllers, services, and views to organize the module's components.",
-      "detailsTrans": "在src目录下创建名为'process-demo'的文件夹，并添加controllers、services和views等子文件夹以组织模块组件。",
-      "testStrategy": "Verify that the folder structure exists and matches the expected layout by manually inspecting the directory.",
-      "testStrategyTrans": "通过手动检查目录，验证文件夹结构是否存在并符合预期布局。"
+      "details": "Create a new Vue3 component named `TenderNotifications.vue` under the `src/components` directory. Use TypeScript for type safety and ensure it is styled appropriately for placement above the manufacturer's zone.",
+      "detailsTrans": "在 `src/components` 目录下创建一个名为 `TenderNotifications.vue` 的新 Vue3 组件。使用 TypeScript 确保类型安全，并确保其样式适合放置在厂家专区上方。",
+      "testStrategy": "Verify that the component renders correctly and adheres to the design specifications. Test its positioning relative to the manufacturer's zone.",
+      "testStrategyTrans": "验证组件是否正确渲染并符合设计规范。测试其相对于厂家专区的位置。"
     },
     {
       "id": 2,
-      "title": "Implement basic routing for the Process Demonstration module",
-      "titleTrans": "实现流程演示模块的基本路由",
-      "description": "Set up Express routes to handle navigation and requests for the new module.",
-      "descriptionTrans": "设置Express路由以处理新模块的导航和请求。",
+      "title": "Design the layout for the 'Tender Notifications' section",
+      "titleTrans": "设计“招标通知”部分的布局",
+      "description": "Define the UI structure and styling for the tender notifications section.",
+      "descriptionTrans": "定义招标通知部分的 UI 结构和样式。",
       "status": "pending",
       "dependencies": [
         1
       ],
       "priority": "high",
-      "details": "Add a new route file in the controllers folder (e.g., processDemo.js) and define basic GET and POST endpoints for the module.",
-      "detailsTrans": "在controllers文件夹中添加新的路由文件（例如processDemo.js），并为该模块定义基本的GET和POST端点。",
-      "testStrategy": "Use tools like Postman to send test requests to the defined endpoints and confirm they return the expected responses.",
-      "testStrategyTrans": "使用Postman等工具向定义的端点发送测试请求，并确认它们返回预期的响应。"
+      "details": "Use CSS or a UI library like Element Plus to style the `TenderNotifications` component. Ensure it has a clean and professional appearance suitable for medical professionals.",
+      "detailsTrans": "使用 CSS 或像 Element Plus 这样的 UI 库来设计 `TenderNotifications` 组件的样式。确保其外观简洁、专业，适合医疗专业人士。",
+      "testStrategy": "Check the visual consistency of the layout across different screen resolutions and ensure it aligns with the overall platform design.",
+      "testStrategyTrans": "检查布局在不同屏幕分辨率下的视觉一致性，并确保其与整体平台设计保持一致。"
     },
     {
       "id": 3,
-      "title": "Design the UI layout for the Process Demonstration module",
-      "titleTrans": "设计流程演示模块的UI布局",
-      "description": "Create HTML and CSS files to define the visual structure of the module.",
-      "descriptionTrans": "创建HTML和CSS文件以定义模块的视觉结构。",
+      "title": "Add placeholder data for tender notifications",
+      "titleTrans": "为招标通知添加占位数据",
+      "description": "Populate the tender notifications component with mock data for demonstration purposes.",
+      "descriptionTrans": "为招标通知组件填充模拟数据以供演示。",
       "status": "pending",
       "dependencies": [
         1
       ],
       "priority": "medium",
-      "details": "Develop an HTML template with placeholders for dynamic content. Style it using CSS3 to ensure responsiveness and modern aesthetics.",
-      "detailsTrans": "开发一个包含动态内容占位符的HTML模板，并使用CSS3进行样式设计，确保响应式布局和现代美感。",
-      "testStrategy": "Open the HTML file in different browsers and devices to verify responsive behavior and proper rendering.",
-      "testStrategyTrans": "在不同的浏览器和设备中打开HTML文件，验证响应行为和正确渲染。"
+      "details": "Create a JSON file with sample tender notification data (e.g., hospital name, tender title, date). Import and display this data in the `TenderNotifications` component.",
+      "detailsTrans": "创建一个包含招标通知示例数据（例如医院名称、招标标题、日期）的 JSON 文件。将这些数据导入并在 `TenderNotifications` 组件中显示。",
+      "testStrategy": "Validate that the placeholder data is displayed correctly and dynamically updates when the data source changes.",
+      "testStrategyTrans": "验证占位数据是否正确显示，并在数据源更改时动态更新。"
     },
     {
       "id": 4,
-      "title": "Integrate Web Speech API for real-time voice input",
-      "titleTrans": "集成Web Speech API以实现实时语音输入",
-      "description": "Enable users to provide voice input that is converted into text and processed by the system.",
-      "descriptionTrans": "使用户能够提供语音输入，将其转换为文本并由系统处理。",
+      "title": "Integrate the 'Tender Notifications' component into the main layout",
+      "titleTrans": "将“招标通知”组件集成到主布局中",
+      "description": "Place the tender notifications component above the manufacturer's zone in the main application layout.",
+      "descriptionTrans": "将招标通知组件放置在主应用布局中厂家专区的上方。",
       "status": "pending",
       "dependencies": [
+        1,
         2
       ],
       "priority": "high",
-      "details": "Use the Web Speech API to capture user voice input, convert it into text, and send it to the backend via the defined API endpoint.",
-      "detailsTrans": "使用Web Speech API捕获用户语音输入，将其转换为文本，并通过定义的API端点发送到后端。",
-      "testStrategy": "Simulate voice inputs in the browser and validate that the text is correctly captured and sent to the server.",
-      "testStrategyTrans": "在浏览器中模拟语音输入，验证文本是否被正确捕获并发送到服务器。"
+      "details": "Modify the main layout file (e.g., `App.vue` or equivalent) to include the `TenderNotifications` component. Ensure it appears above the manufacturer's zone.",
+      "detailsTrans": "修改主布局文件（例如 `App.vue` 或等效文件），以包含 `TenderNotifications` 组件。确保它出现在厂家专区的上方。",
+      "testStrategy": "Verify that the component is correctly positioned and does not disrupt the existing layout.",
+      "testStrategyTrans": "验证组件是否正确定位且未破坏现有布局。"
     },
     {
       "id": 5,
-      "title": "Implement auto-save functionality for voice-to-text data",
-      "titleTrans": "实现语音转文字数据的自动保存功能",
-      "description": "Automatically save the converted text data to the database without requiring explicit user action.",
-      "descriptionTrans": "自动将转换后的文本数据保存到数据库，无需用户明确操作。",
+      "title": "Implement responsive design for the 'Tender Notifications' module",
+      "titleTrans": "为“招标通知”模块实现响应式设计",
+      "description": "Ensure the tender notifications section adapts to different screen sizes and devices.",
+      "descriptionTrans": "确保招标通知部分适应不同的屏幕尺寸和设备。",
       "status": "pending",
       "dependencies": [
+        2,
         4
       ],
       "priority": "medium",
-      "details": "Set up a service layer that periodically saves the text data to the database using a background task or API call.",
-      "detailsTrans": "设置服务层，通过后台任务或API调用定期将文本数据保存到数据库。",
-      "testStrategy": "Trigger voice input, wait for the auto-save interval, and check the database to confirm the data is saved correctly.",
-      "testStrategyTrans": "触发语音输入，等待自动保存间隔，并检查数据库以确认数据已正确保存。"
-    },
-    {
-      "id": 6,
-      "title": "Add real-time feedback mechanism for user actions",
-      "titleTrans": "添加用户操作的实时反馈机制",
-      "description": "Provide instant visual or auditory feedback when users interact with the module.",
-      "descriptionTrans": "当用户与模块交互时，提供即时的视觉或听觉反馈。",
-      "status": "pending",
-      "dependencies": [
-        3,
-        4
-      ],
-      "priority": "medium",
-      "details": "Use JavaScript to display success/error messages or play sounds based on the outcome of user actions (e.g., successful voice input).",
-      "detailsTrans": "使用JavaScript根据用户操作的结果（例如成功的语音输入）显示成功/错误消息或播放声音。",
-      "testStrategy": "Perform various user actions and verify that appropriate feedback is displayed or played in real time.",
-      "testStrategyTrans": "执行各种用户操作，并验证是否实时显示或播放了适当的反馈。"
+      "details": "Use CSS media queries or a responsive framework to make the `TenderNotifications` component adapt to mobile, tablet, and desktop views.",
+      "detailsTrans": "使用 CSS 媒体查询或响应式框架，使 `TenderNotifications` 组件适应移动设备、平板电脑和桌面视图。",
+      "testStrategy": "Test the responsiveness by resizing the browser window and using emulators for various devices.",
+      "testStrategyTrans": "通过调整浏览器窗口大小并使用各种设备的模拟器来测试响应能力。"
     }
   ],
   "metadata": {
     "projectName": "PRD Implementation",
-    "totalTasks": 6,
-    "sourceFile": "/Users/gaohaoran/workspace/geminicli/niuma/new/prd.txt",
-    "generatedAt": "2023-10-23"
+    "totalTasks": 5,
+    "sourceFile": "/Users/gaohaoran/workspace/geminicli/agent",
+    "generatedAt": "2023-10-07"
   }
 }

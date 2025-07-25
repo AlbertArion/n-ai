@@ -1,18 +1,18 @@
 # Task ID: 4
-# Title: Integrate Web Speech API for real-time voice input
-# TitleTrans: 集成Web Speech API以实现实时语音输入
+# Title: Integrate the 'Tender Notifications' component into the main layout
+# TitleTrans: 将“招标通知”组件集成到主布局中
 # Status: pending
-# Dependencies: 2 (pending)
+# Dependencies: 1 (pending), 2 (pending)
 # Priority: high
-# Description: Enable users to provide voice input that is converted into text and processed by the system.
-# DescriptionTrans: 使用户能够提供语音输入，将其转换为文本并由系统处理。
+# Description: Place the tender notifications component above the manufacturer's zone in the main application layout.
+# DescriptionTrans: 将招标通知组件放置在主应用布局中厂家专区的上方。
 # Details:
-Use the Web Speech API to capture user voice input, convert it into text, and send it to the backend via the defined API endpoint.
+Modify the main layout file (e.g., `App.vue` or equivalent) to include the `TenderNotifications` component. Ensure it appears above the manufacturer's zone.
 
 # DetailsTrans:
-使用Web Speech API捕获用户语音输入，将其转换为文本，并通过定义的API端点发送到后端。
+修改主布局文件（例如 `App.vue` 或等效文件），以包含 `TenderNotifications` 组件。确保它出现在厂家专区的上方。
 
 # Test Strategy:
-Simulate voice inputs in the browser and validate that the text is correctly captured and sent to the server.
+Verify that the component is correctly positioned and does not disrupt the existing layout.
 # Test Strategy Trans:
-在浏览器中模拟语音输入，验证文本是否被正确捕获并发送到服务器。
+验证组件是否正确定位且未破坏现有布局。

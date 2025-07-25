@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Process Demonstration - 语音识别演示</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🎤 Process Demonstration</h1>
+            <p>语音识别转文字演示模块</p>
+        </div>
+        
+        <div class="controls">
+            <button id="startBtn" class="btn btn-primary">
+                ▶️ 开始录音
+            </button>
+            <button id="stopBtn" class="btn btn-secondary" disabled>
+                ⏹️ 停止录音
+            </button>
+            <button id="clearBtn" class="btn btn-secondary">
+                🗑️ 清空文本
+            </button>
+            <button id="saveBtn" class="btn btn-success">
+                💾 保存文本
+            </button>
+        </div>
+        
+        <div class="settings">
+            <label>
+                <input type="checkbox" id="autoSaveCheckbox">
+                自动保存 (每10秒)
+            </label>
+        </div>
+        
+        <div class="status" id="statusText">
+            点击"开始录音"按钮开始语音识别
+        </div>
+        
+        <div class="text-display" id="textDisplay">
+            语音识别的文本将显示在这里...
+        </div>
+    </div>
+    
+    <script src="index.js"></script>
+</body>
+</html>

@@ -28,13 +28,13 @@ export class AICoder {
         }
 
         this.isProcessing = true;
-        
+
         try {
             log('info', '开始AI代码生成...');
-            
+
             // 设置当前项目
             this.currentProject = classification.matchedProject;
-            
+
             if (!this.currentProject) {
                 throw new Error('未找到匹配的项目');
             }
@@ -49,19 +49,19 @@ export class AICoder {
 
             // 2. 分析任务类型
             const taskAnalysis = this.analyzeTasks(taskResult.tasks);
-            
+
             // 3. 生成AI提示词
             const prompt = this.generatePrompt(taskResult, classification, taskAnalysis);
-            
+
             // 4. 调用AI生成代码
             const codeResult = await this.callAI(prompt);
-            
+
             // 5. 保存生成的代码
             const saveResult = await this.saveGeneratedCode(codeResult, taskAnalysis);
-            
+
             // 6. 验证代码
             const validationResult = await this.validateCode(saveResult);
-            
+
             const result = {
                 success: true,
                 project: this.currentProject.displayName,
@@ -160,7 +160,7 @@ export class AICoder {
      */
     generatePrompt(taskResult, classification, taskAnalysis) {
         const project = this.currentProject;
-        
+
         let prompt = `请为项目"${project.displayName}"生成代码。
 
 项目信息：
@@ -216,7 +216,7 @@ export class AICoder {
 
             if (this.isWindows) {
                 log('info', '使用PowerShell执行AI命令...');
-                
+
                 const powershellCommand = `
 $env:http_proxy="http://127.0.0.1:62424";
 $env:https_proxy="http://127.0.0.1:62424";
@@ -233,12 +233,18 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
                 };
             } else {
                 log('info', '使用Unix系统执行AI命令...');
-                
+
                 command = 'qwen';
-                args = ['-m', 'qwen3-coder-max', '-y', '-p', prompt];
+                args = ['-y', '-p', prompt];
                 spawnOptions = {
                     stdio: ['inherit', 'pipe', 'pipe'],
-                    env: process.env,
+                    env: {
+                        ...process.env,
+                        OPENAI_API_KEY: "sk-c3ddf7d415bb492587f725ec3845a4ce",
+                        OPENAI_BASE_URL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
+                        OPENAI_MODEL: "qwen3-coder-plus"
+
+                    },
                     cwd: this.currentProject.localPath
                 };
             }
@@ -265,7 +271,7 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
             child.on('close', (code) => {
                 log('info', `AI进程退出，退出码: ${code}`);
-                
+
                 if (code === 0) {
                     log('info', 'AI代码生成成功');
                     resolve({
@@ -378,12 +384,12 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
             const files = [];
             const scanDirectory = (dir, maxDepth = 3, currentDepth = 0) => {
                 if (currentDepth >= maxDepth) return;
-                
+
                 const items = fs.readdirSync(dir);
                 items.forEach(item => {
                     const fullPath = path.join(dir, item);
                     const stat = fs.statSync(fullPath);
-                    
+
                     if (stat.isDirectory() && !item.startsWith('.') && item !== 'node_modules') {
                         scanDirectory(fullPath, maxDepth, currentDepth + 1);
                     } else if (stat.isFile() && this.isCodeFile(item)) {
@@ -413,11 +419,11 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
      */
     checkSyntax(files) {
         const errors = [];
-        
+
         files.forEach(file => {
             try {
                 const content = fs.readFileSync(file, 'utf8');
-                
+
                 // 简单的语法检查
                 if (file.endsWith('.json')) {
                     JSON.parse(content); // 验证JSON格式
