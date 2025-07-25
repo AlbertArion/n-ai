@@ -2,168 +2,104 @@
   "tasks": [
     {
       "id": 1,
-      "title": "Set up project directory structure",
-      "titleTrans": "设置项目目录结构",
-      "description": "Create the initial file and folder structure for the NiúMǎ AI project.",
-      "descriptionTrans": "为牛马AI项目创建初始的文件和文件夹结构。",
+      "title": "Set up project directory structure for the new module",
+      "titleTrans": "为新模块设置项目目录结构",
+      "description": "Create a dedicated folder and subfolders for the 'Process Demonstration' module within the niuma-preview project.",
+      "descriptionTrans": "在niuma-preview项目中为“流程演示”模块创建专用文件夹及子文件夹。",
       "status": "pending",
       "dependencies": [],
       "priority": "high",
-      "details": "Create a root directory named 'NiúMǎ AI' and subdirectories: 'src', 'assets', 'styles', and 'docs'. Place index.html in the root.",
-      "detailsTrans": "创建一个名为“牛马AI”的根目录，并在其中创建子目录：'src'、'assets'、'styles' 和 'docs'。将index.html放在根目录中。",
-      "testStrategy": "Verify that all directories and files are created correctly and accessible.",
-      "testStrategyTrans": "验证所有目录和文件是否正确创建且可访问。"
+      "details": "Create a folder named 'process-demo' inside the src directory. Add subfolders like controllers, services, and views to organize the module's components.",
+      "detailsTrans": "在src目录下创建名为'process-demo'的文件夹，并添加controllers、services和views等子文件夹以组织模块组件。",
+      "testStrategy": "Verify that the folder structure exists and matches the expected layout by manually inspecting the directory.",
+      "testStrategyTrans": "通过手动检查目录，验证文件夹结构是否存在并符合预期布局。"
     },
     {
       "id": 2,
-      "title": "Design basic HTML structure for the homepage",
-      "titleTrans": "为主页设计基本HTML结构",
-      "description": "Create the foundational HTML layout for the NiúMǎ AI website.",
-      "descriptionTrans": "为牛马AI网站创建基础HTML布局。",
+      "title": "Implement basic routing for the Process Demonstration module",
+      "titleTrans": "实现流程演示模块的基本路由",
+      "description": "Set up Express routes to handle navigation and requests for the new module.",
+      "descriptionTrans": "设置Express路由以处理新模块的导航和请求。",
       "status": "pending",
       "dependencies": [
         1
       ],
       "priority": "high",
-      "details": "Include <header>, <main>, and <footer> sections with placeholders for content. Add meta tags for SEO and responsive design.",
-      "detailsTrans": "包括<header>、<main>和<footer>部分，并为内容添加占位符。添加SEO和响应式设计的meta标签。",
-      "testStrategy": "Check that the HTML structure is valid using an HTML validator tool.",
-      "testStrategyTrans": "使用HTML验证工具检查HTML结构是否有效。"
+      "details": "Add a new route file in the controllers folder (e.g., processDemo.js) and define basic GET and POST endpoints for the module.",
+      "detailsTrans": "在controllers文件夹中添加新的路由文件（例如processDemo.js），并为该模块定义基本的GET和POST端点。",
+      "testStrategy": "Use tools like Postman to send test requests to the defined endpoints and confirm they return the expected responses.",
+      "testStrategyTrans": "使用Postman等工具向定义的端点发送测试请求，并确认它们返回预期的响应。"
     },
     {
       "id": 3,
-      "title": "Add CSS styles for the homepage layout",
-      "titleTrans": "为主页布局添加CSS样式",
-      "description": "Implement styling to define the visual appearance of the homepage.",
-      "descriptionTrans": "实现样式以定义主页的视觉外观。",
+      "title": "Design the UI layout for the Process Demonstration module",
+      "titleTrans": "设计流程演示模块的UI布局",
+      "description": "Create HTML and CSS files to define the visual structure of the module.",
+      "descriptionTrans": "创建HTML和CSS文件以定义模块的视觉结构。",
+      "status": "pending",
+      "dependencies": [
+        1
+      ],
+      "priority": "medium",
+      "details": "Develop an HTML template with placeholders for dynamic content. Style it using CSS3 to ensure responsiveness and modern aesthetics.",
+      "detailsTrans": "开发一个包含动态内容占位符的HTML模板，并使用CSS3进行样式设计，确保响应式布局和现代美感。",
+      "testStrategy": "Open the HTML file in different browsers and devices to verify responsive behavior and proper rendering.",
+      "testStrategyTrans": "在不同的浏览器和设备中打开HTML文件，验证响应行为和正确渲染。"
+    },
+    {
+      "id": 4,
+      "title": "Integrate Web Speech API for real-time voice input",
+      "titleTrans": "集成Web Speech API以实现实时语音输入",
+      "description": "Enable users to provide voice input that is converted into text and processed by the system.",
+      "descriptionTrans": "使用户能够提供语音输入，将其转换为文本并由系统处理。",
       "status": "pending",
       "dependencies": [
         2
       ],
       "priority": "high",
-      "details": "Use CSS Flexbox/Grid for layout. Style header, footer, and main content areas. Ensure mobile responsiveness.",
-      "detailsTrans": "使用CSS Flexbox/Grid进行布局。为页眉、页脚和主要内容区域设置样式。确保移动端响应性。",
-      "testStrategy": "Test across multiple devices and screen sizes to ensure consistent appearance.",
-      "testStrategyTrans": "在多种设备和屏幕尺寸上测试，以确保外观一致。"
-    },
-    {
-      "id": 4,
-      "title": "Write introductory content for the homepage",
-      "titleTrans": "为主页编写介绍性内容",
-      "description": "Draft the text explaining the purpose and benefits of NiúMǎ AI.",
-      "descriptionTrans": "起草说明牛马AI目的和优势的文字内容。",
-      "status": "pending",
-      "dependencies": [
-        2
-      ],
-      "priority": "medium",
-      "details": "Include sections like 'About Us', 'How It Works', and 'Advantages'. Use concise and engaging language.",
-      "detailsTrans": "包括“关于我们”、“工作原理”和“优势”等部分。使用简洁且吸引人的语言。",
-      "testStrategy": "Review content for clarity, grammar, and alignment with the PRD goals.",
-      "testStrategyTrans": "审查内容的清晰度、语法以及与PRD目标的一致性。"
+      "details": "Use the Web Speech API to capture user voice input, convert it into text, and send it to the backend via the defined API endpoint.",
+      "detailsTrans": "使用Web Speech API捕获用户语音输入，将其转换为文本，并通过定义的API端点发送到后端。",
+      "testStrategy": "Simulate voice inputs in the browser and validate that the text is correctly captured and sent to the server.",
+      "testStrategyTrans": "在浏览器中模拟语音输入，验证文本是否被正确捕获并发送到服务器。"
     },
     {
       "id": 5,
-      "title": "Integrate logo and branding assets",
-      "titleTrans": "整合标志和品牌资产",
-      "description": "Add the logo and other branding elements to the website.",
-      "descriptionTrans": "将标志和其他品牌元素添加到网站中。",
-      "status": "pending",
-      "dependencies": [
-        3
-      ],
-      "priority": "medium",
-      "details": "Place the logo in the header section. Ensure color schemes align with brand guidelines.",
-      "detailsTrans": "将标志放置在页眉部分。确保配色方案符合品牌指南。",
-      "testStrategy": "Verify that branding elements are visually consistent and properly aligned.",
-      "testStrategyTrans": "验证品牌元素是否视觉一致且对齐正确。"
-    },
-    {
-      "id": 6,
-      "title": "Highlight competitive advantages over traditional solutions",
-      "titleTrans": "突出相对于传统解决方案的竞争优势",
-      "description": "Describe how NiúMǎ AI outperforms traditional tools in terms of usability and efficiency.",
-      "descriptionTrans": "描述牛马AI在可用性和效率方面如何优于传统工具。",
+      "title": "Implement auto-save functionality for voice-to-text data",
+      "titleTrans": "实现语音转文字数据的自动保存功能",
+      "description": "Automatically save the converted text data to the database without requiring explicit user action.",
+      "descriptionTrans": "自动将转换后的文本数据保存到数据库，无需用户明确操作。",
       "status": "pending",
       "dependencies": [
         4
       ],
       "priority": "medium",
-      "details": "Focus on features like voice input, automated task handling, and seamless integration with desktop apps.",
-      "detailsTrans": "重点介绍语音输入、自动化任务处理以及与桌面应用程序无缝集成等功能。",
-      "testStrategy": "Ensure descriptions clearly differentiate NiúMǎ AI from competitors.",
-      "testStrategyTrans": "确保描述清楚地区分牛马AI与竞争对手的不同之处。"
+      "details": "Set up a service layer that periodically saves the text data to the database using a background task or API call.",
+      "detailsTrans": "设置服务层，通过后台任务或API调用定期将文本数据保存到数据库。",
+      "testStrategy": "Trigger voice input, wait for the auto-save interval, and check the database to confirm the data is saved correctly.",
+      "testStrategyTrans": "触发语音输入，等待自动保存间隔，并检查数据库以确认数据已正确保存。"
     },
     {
-      "id": 7,
-      "title": "Implement responsive navigation menu",
-      "titleTrans": "实现响应式导航菜单",
-      "description": "Create a navigation bar that adapts to different screen sizes.",
-      "descriptionTrans": "创建适应不同屏幕尺寸的导航栏。",
-      "status": "pending",
-      "dependencies": [
-        3
-      ],
-      "priority": "high",
-      "details": "Use a hamburger menu for smaller screens and horizontal navigation for larger screens.",
-      "detailsTrans": "在较小屏幕上使用汉堡菜单，在较大屏幕上使用水平导航。",
-      "testStrategy": "Test navigation functionality on various devices to confirm usability.",
-      "testStrategyTrans": "在各种设备上测试导航功能，以确认可用性。"
-    },
-    {
-      "id": 8,
-      "title": "Add call-to-action buttons",
-      "titleTrans": "添加行动号召按钮",
-      "description": "Insert buttons encouraging users to try or learn more about NiúMǎ AI.",
-      "descriptionTrans": "插入鼓励用户尝试或了解更多关于牛马AI的按钮。",
-      "status": "pending",
-      "dependencies": [
-        3
-      ],
-      "priority": "medium",
-      "details": "Include buttons like 'Try Now', 'Learn More', and 'Contact Us' styled attractively.",
-      "detailsTrans": "包括“立即试用”、“了解更多”和“联系我们”等按钮，并设置吸引人的样式。",
-      "testStrategy": "Ensure buttons are clickable, visually distinct, and lead to correct destinations.",
-      "testStrategyTrans": "确保按钮可点击、视觉上明显，并引导至正确的目的地。"
-    },
-    {
-      "id": 9,
-      "title": "Optimize website for performance",
-      "titleTrans": "优化网站性能",
-      "description": "Enhance loading speed and overall performance of the website.",
-      "descriptionTrans": "提升网站的加载速度和整体性能。",
+      "id": 6,
+      "title": "Add real-time feedback mechanism for user actions",
+      "titleTrans": "添加用户操作的实时反馈机制",
+      "description": "Provide instant visual or auditory feedback when users interact with the module.",
+      "descriptionTrans": "当用户与模块交互时，提供即时的视觉或听觉反馈。",
       "status": "pending",
       "dependencies": [
         3,
-        5
+        4
       ],
-      "priority": "high",
-      "details": "Minify CSS/JS files, compress images, and enable browser caching.",
-      "detailsTrans": "压缩CSS/JS文件，压缩图像，并启用浏览器缓存。",
-      "testStrategy": "Use tools like Google Lighthouse to measure performance improvements.",
-      "testStrategyTrans": "使用Google Lighthouse等工具测量性能改进。"
-    },
-    {
-      "id": 10,
-      "title": "Finalize and deploy the website",
-      "titleTrans": "完成并部署网站",
-      "description": "Complete development tasks and deploy the website to a hosting service.",
-      "descriptionTrans": "完成开发任务并将网站部署到托管服务。",
-      "status": "pending",
-      "dependencies": [
-        9
-      ],
-      "priority": "high",
-      "details": "Upload files to a web server (e.g., Netlify, Vercel). Configure domain settings if needed.",
-      "detailsTrans": "将文件上传到Web服务器（例如Netlify、Vercel）。如有需要，配置域名设置。",
-      "testStrategy": "Perform end-to-end testing post-deployment to ensure everything works as expected.",
-      "testStrategyTrans": "部署后执行端到端测试，以确保一切正常运行。"
+      "priority": "medium",
+      "details": "Use JavaScript to display success/error messages or play sounds based on the outcome of user actions (e.g., successful voice input).",
+      "detailsTrans": "使用JavaScript根据用户操作的结果（例如成功的语音输入）显示成功/错误消息或播放声音。",
+      "testStrategy": "Perform various user actions and verify that appropriate feedback is displayed or played in real time.",
+      "testStrategyTrans": "执行各种用户操作，并验证是否实时显示或播放了适当的反馈。"
     }
   ],
   "metadata": {
-    "projectName": "NiúMǎ AI Website Implementation",
-    "totalTasks": 10,
-    "sourceFile": "new/prd.txt",
-    "generatedAt": "2023-10-01"
+    "projectName": "PRD Implementation",
+    "totalTasks": 6,
+    "sourceFile": "/Users/gaohaoran/workspace/geminicli/niuma/new/prd.txt",
+    "generatedAt": "2023-10-23"
   }
 }

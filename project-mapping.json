@@ -107,8 +107,8 @@
     },
     {
       "name": "niuma",
-      "displayName": "语音输入转文字应用",
-      "description": "支持语音输入转文字并自动添加到PRD文档的Web应用",
+      "displayName": "AI Agent自动需求分析编码助手",
+      "description": "支持语音输入转文字并自动添加到PRD文档再到代码自动生成",
       "keywords": [
         "语音输入", "语音识别", "转文字", "PRD文档", "Web应用",
         "实时语音识别", "浏览器原生API", "移动端适配", "响应式设计",
@@ -130,6 +130,32 @@
       "port": 3000,
       "apiPort": 3001,
       "localPath": "/Users/gaohaoran/workspace/geminicli/niuma"
+    },
+    {
+      "name": "niuma-preview",
+      "displayName": "牛马AI产品宣传页面",
+      "description": "现代化的AI助理产品宣传页面，展示牛马AI的核心功能和竞争优势，采用纯前端技术栈，提供响应式设计和现代化用户体验",
+      "keywords": [
+        "牛马AI", "AI助理", "夜间AI", "产品宣传", "宣传页面", "落地页",
+        "语音驱动", "夜间自主工作", "全平台联动", "一体化设计", "极致的易用性",
+        "颠覆性成本效益", "响应式设计", "现代化UI", "纯前端", "HTML5", "CSS3",
+        "JavaScript", "Google Fonts", "Noto Sans SC", "Flexbox布局", "移动端适配",
+        "桌面端优化", "平板端适配", "英雄区域", "核心功能展示", "竞争优势",
+        "行动号召", "邮箱订阅", "内测资格", "品牌宣传", "产品介绍", "功能展示",
+        "用户体验", "视觉设计", "交互设计", "页面结构", "导航菜单", "页脚",
+        "表单验证", "平滑滚动", "动画效果", "过渡效果", "性能优化"
+      ],
+      "features": [
+        "产品宣传展示",
+        "响应式设计",
+        "现代化UI界面",
+        "核心功能介绍",
+        "竞争优势展示",
+        "用户注册表单"
+      ],
+      "techStack": ["HTML5", "CSS3", "JavaScript", "Google Fonts", "响应式设计"],
+      "port": 8000,
+      "localPath": "/Users/gaohaoran/workspace/geminicli/niuma-preview"
     }
   ],
   "mappingRules": {

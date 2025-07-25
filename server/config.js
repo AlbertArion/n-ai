@@ -16,7 +16,7 @@ const CONFIG = {
     projectVersion: process.env.PROJECT_VERSION || '1.0.0',
     
     // AI模型配置
-    model: process.env.MODEL || 'qwen-max-latest',
+    model: process.env.MODEL || 'qwen3-coder-max',
     maxTokens: parseInt(process.env.MAX_TOKENS || '4000'),
     temperature: parseFloat(process.env.TEMPERATURE || '0.7'),
     

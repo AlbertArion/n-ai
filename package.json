@@ -10,16 +10,21 @@
     "gemeni-basic": "cd txt && node test.js",
     "voice": "node server/voice-server.js",
     "frontend": "node server/voice-server.js",
-    "dev": "concurrently \"npm run frontend\" \"npm run voice\""
+    "dev": "concurrently \"npm run frontend\" \"npm run voice\"",
+    "prd-monitor": "node start-prd-monitor.js",
+    "test-classifier": "node test-classifier.js",
+    "aicoder": "node server/aicoder.js"
   },
   "author": "xiaokz",
   "license": "ISC",
   "dependencies": {
     "chalk": "^5.4.1",
+    "chokidar": "^3.6.0",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "node-pty": "^1.0.0",
-    "openai": "^5.9.0"
+    "openai": "^5.9.0",
+    "ws": "^8.18.3"
   },
   "devDependencies": {
     "concurrently": "^9.2.0"

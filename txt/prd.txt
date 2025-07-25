@@ -1,3 +1,0 @@
-Task Master PRD
-
-创建用于记录todolist的工具，能实现我每日记录todo的增删改查，通过纯前端代码实现，数据记录到localStorge里就行

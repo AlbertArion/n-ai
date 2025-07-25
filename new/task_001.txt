@@ -1,18 +1,18 @@
 # Task ID: 1
-# Title: Set up project directory structure
-# TitleTrans: 设置项目目录结构
+# Title: Set up project directory structure for the new module
+# TitleTrans: 为新模块设置项目目录结构
 # Status: pending
 # Dependencies: None
 # Priority: high
-# Description: Create the initial file and folder structure for the NiúMǎ AI project.
-# DescriptionTrans: 为牛马AI项目创建初始的文件和文件夹结构。
+# Description: Create a dedicated folder and subfolders for the 'Process Demonstration' module within the niuma-preview project.
+# DescriptionTrans: 在niuma-preview项目中为“流程演示”模块创建专用文件夹及子文件夹。
 # Details:
-Create a root directory named 'NiúMǎ AI' and subdirectories: 'src', 'assets', 'styles', and 'docs'. Place index.html in the root.
+Create a folder named 'process-demo' inside the src directory. Add subfolders like controllers, services, and views to organize the module's components.
 
 # DetailsTrans:
-创建一个名为“牛马AI”的根目录，并在其中创建子目录：'src'、'assets'、'styles' 和 'docs'。将index.html放在根目录中。
+在src目录下创建名为'process-demo'的文件夹，并添加controllers、services和views等子文件夹以组织模块组件。
 
 # Test Strategy:
-Verify that all directories and files are created correctly and accessible.
+Verify that the folder structure exists and matches the expected layout by manually inspecting the directory.
 # Test Strategy Trans:
-验证所有目录和文件是否正确创建且可访问。
+通过手动检查目录，验证文件夹结构是否存在并符合预期布局。

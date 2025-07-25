@@ -1,18 +1,18 @@
 # Task ID: 4
-# Title: Write introductory content for the homepage
-# TitleTrans: 为主页编写介绍性内容
+# Title: Integrate Web Speech API for real-time voice input
+# TitleTrans: 集成Web Speech API以实现实时语音输入
 # Status: pending
 # Dependencies: 2 (pending)
-# Priority: medium
-# Description: Draft the text explaining the purpose and benefits of NiúMǎ AI.
-# DescriptionTrans: 起草说明牛马AI目的和优势的文字内容。
+# Priority: high
+# Description: Enable users to provide voice input that is converted into text and processed by the system.
+# DescriptionTrans: 使用户能够提供语音输入，将其转换为文本并由系统处理。
 # Details:
-Include sections like 'About Us', 'How It Works', and 'Advantages'. Use concise and engaging language.
+Use the Web Speech API to capture user voice input, convert it into text, and send it to the backend via the defined API endpoint.
 
 # DetailsTrans:
-包括“关于我们”、“工作原理”和“优势”等部分。使用简洁且吸引人的语言。
+使用Web Speech API捕获用户语音输入，将其转换为文本，并通过定义的API端点发送到后端。
 
 # Test Strategy:
-Review content for clarity, grammar, and alignment with the PRD goals.
+Simulate voice inputs in the browser and validate that the text is correctly captured and sent to the server.
 # Test Strategy Trans:
-审查内容的清晰度、语法以及与PRD目标的一致性。
+在浏览器中模拟语音输入，验证文本是否被正确捕获并发送到服务器。

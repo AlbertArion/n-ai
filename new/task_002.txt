@@ -1,18 +1,18 @@
 # Task ID: 2
-# Title: Design basic HTML structure for the homepage
-# TitleTrans: 为主页设计基本HTML结构
+# Title: Implement basic routing for the Process Demonstration module
+# TitleTrans: 实现流程演示模块的基本路由
 # Status: pending
 # Dependencies: 1 (pending)
 # Priority: high
-# Description: Create the foundational HTML layout for the NiúMǎ AI website.
-# DescriptionTrans: 为牛马AI网站创建基础HTML布局。
+# Description: Set up Express routes to handle navigation and requests for the new module.
+# DescriptionTrans: 设置Express路由以处理新模块的导航和请求。
 # Details:
-Include <header>, <main>, and <footer> sections with placeholders for content. Add meta tags for SEO and responsive design.
+Add a new route file in the controllers folder (e.g., processDemo.js) and define basic GET and POST endpoints for the module.
 
 # DetailsTrans:
-包括<header>、<main>和<footer>部分，并为内容添加占位符。添加SEO和响应式设计的meta标签。
+在controllers文件夹中添加新的路由文件（例如processDemo.js），并为该模块定义基本的GET和POST端点。
 
 # Test Strategy:
-Check that the HTML structure is valid using an HTML validator tool.
+Use tools like Postman to send test requests to the defined endpoints and confirm they return the expected responses.
 # Test Strategy Trans:
-使用HTML验证工具检查HTML结构是否有效。
+使用Postman等工具向定义的端点发送测试请求，并确认它们返回预期的响应。
