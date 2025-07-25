@@ -18,9 +18,32 @@ const PORT = 3001;
 const projectClassifier = new ProjectClassifier();
 const prdEnhancer = new PRDEnhancer();
 
-// 中间件
+// 中间件 - 允许所有本地网络访问（开发环境）
 app.use(cors({
-    origin: ['http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: function (origin, callback) {
+        // 允许没有origin的请求（比如同源请求）
+        if (!origin) return callback(null, true);
+        
+        // 允许的域名列表
+        const allowedOrigins = [
+            'http://localhost:3000',
+            'http://127.0.0.1:3000',
+            'http://192.168.1.23:3000',
+            'http://192.168.1.23:3001'
+        ];
+        
+        // 允许所有192.168.x.x的本地网络访问
+        if (origin.match(/^http:\/\/192\.168\.\d+\.\d+:\d+$/)) {
+            return callback(null, true);
+        }
+        
+        // 检查是否在允许列表中
+        if (allowedOrigins.indexOf(origin) !== -1) {
+            return callback(null, true);
+        }
+        
+        callback(new Error('Not allowed by CORS'));
+    },
     credentials: true
 }));
 app.use(express.json());

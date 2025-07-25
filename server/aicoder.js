@@ -14,6 +14,7 @@ export class AICoder {
         this.isWindows = os.platform() === 'win32';
         this.isProcessing = false;
         this.currentProject = null;
+        this.devServerProcess = null; // 开发服务器进程引用
     }
 
     /**
@@ -361,6 +362,9 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
                 validation.checks.push('代码语法检查通过');
             }
 
+            // 异步启动开发服务器（如果项目是前端项目）
+            this.startDevServerAsync();
+
             log('info', `代码验证完成，成功: ${validation.success}`);
             return validation;
 
@@ -373,6 +377,96 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
                 errors: [error.message],
                 warnings: []
             };
+        }
+    }
+
+    /**
+     * 异步启动开发服务器
+     */
+    startDevServerAsync() {
+        // 检查是否是前端项目
+        const packageJsonPath = path.join(this.currentProject.localPath, 'package.json');
+        if (!fs.existsSync(packageJsonPath)) {
+            log('info', '项目中没有package.json，跳过开发服务器启动');
+            return;
+        }
+
+        try {
+            const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, 'utf8'));
+            const hasDevScript = packageJson.scripts && packageJson.scripts.dev;
+            
+            if (!hasDevScript) {
+                log('info', '项目中没有dev脚本，跳过开发服务器启动');
+                return;
+            }
+
+            log('info', '检测到前端项目，异步启动开发服务器...');
+            
+            // 异步启动开发服务器
+            setTimeout(async () => {
+                await this.runDevServer();
+            }, 1000); // 延迟1秒启动，避免阻塞主流程
+
+        } catch (error) {
+            log('error', `检查package.json失败: ${error.message}`);
+        }
+    }
+
+    /**
+     * 运行开发服务器
+     */
+    async runDevServer() {
+        const { spawn } = await import('child_process');
+        
+        log('info', `在项目目录启动开发服务器: ${this.currentProject.localPath}`);
+        
+        const child = spawn('npm', ['run', 'dev'], {
+            cwd: this.currentProject.localPath,
+            stdio: ['pipe', 'pipe', 'pipe'],
+            env: { ...process.env }
+        });
+
+        let output = '';
+        let errorOutput = '';
+
+        child.stdout.on('data', (data) => {
+            const text = data.toString();
+            output += text;
+            // 只记录关键信息，避免日志过多
+            if (text.includes('Local:') || text.includes('Network:') || text.includes('ready')) {
+                log('info', `开发服务器: ${text.trim()}`);
+            }
+        });
+
+        child.stderr.on('data', (data) => {
+            const text = data.toString();
+            errorOutput += text;
+            log('error', `开发服务器错误: ${text.trim()}`);
+        });
+
+        child.on('close', (code) => {
+            log('info', `开发服务器进程退出，退出码: ${code}`);
+        });
+
+        child.on('error', (err) => {
+            log('error', `启动开发服务器失败: ${err.message}`);
+        });
+
+        // 保存进程引用，以便后续可以停止
+        this.devServerProcess = child;
+        
+        log('info', '开发服务器已异步启动，不会阻塞主流程');
+    }
+
+    /**
+     * 停止开发服务器
+     */
+    stopDevServer() {
+        if (this.devServerProcess) {
+            log('info', '正在停止开发服务器...');
+            this.devServerProcess.kill('SIGTERM');
+            this.devServerProcess = null;
+            log('info', '开发服务器已停止');
         }
     }
 
@@ -448,6 +542,7 @@ qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
         return {
             isProcessing: this.isProcessing,
             currentProject: this.currentProject?.displayName || null,
+            devServerRunning: this.devServerProcess !== null,
             timestamp: new Date().toISOString()
         };
     }

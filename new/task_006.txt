@@ -1,0 +1,18 @@
+# Task ID: 6
+# Title: Integrate Tender Notifications into the sidebar menu
+# TitleTrans: 将招标通知集成到侧边栏菜单
+# Status: pending
+# Dependencies: 2 (pending)
+# Priority: high
+# Description: Add a new menu item for Tender Notifications in the sidebar navigation.
+# DescriptionTrans: 在侧边栏导航中为招标通知添加一个新的菜单项。
+# Details:
+Update the sidebar component to include a link to the Tender Notifications page. Ensure proper styling and active state handling.
+
+# DetailsTrans:
+更新侧边栏组件以包含指向招标通知页面的链接。确保样式正确并处理激活状态。
+
+# Test Strategy:
+Click the new menu item and verify that it navigates to the Tender Notifications page.
+# Test Strategy Trans:
+点击新菜单项，验证它是否导航到招标通知页面。

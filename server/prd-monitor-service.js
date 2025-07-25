@@ -83,6 +83,28 @@ class PRDMonitorService {
                 res.status(500).json({ success: false, error: error.message });
             }
         });
+
+        // 获取AI编码器状态
+        this.app.get('/api/aicoder/status', (req, res) => {
+            try {
+                const status = this.aiCoder.getStatus();
+                res.json({ success: true, status });
+            } catch (error) {
+                log('error', `获取AI编码器状态失败: ${error.message}`);
+                res.status(500).json({ success: false, error: error.message });
+            }
+        });
+
+        // 停止开发服务器
+        this.app.post('/api/aicoder/stop-dev-server', (req, res) => {
+            try {
+                this.aiCoder.stopDevServer();
+                res.json({ success: true, message: '开发服务器已停止' });
+            } catch (error) {
+                log('error', `停止开发服务器失败: ${error.message}`);
+                res.status(500).json({ success: false, error: error.message });
+            }
+        });
     }
 
     setupWebSocket() {
