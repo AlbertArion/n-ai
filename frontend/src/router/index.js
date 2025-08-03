@@ -1,5 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
-import VoiceInput from '@/views/Dashboard.vue'
+import VoiceInput from '@/views/VoiceInput.vue'
 
 const routes = [
   {

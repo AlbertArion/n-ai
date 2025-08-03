@@ -223,7 +223,7 @@ $env:http_proxy="http://127.0.0.1:62424";
 $env:https_proxy="http://127.0.0.1:62424";
 $env:GOOGLE_CLOUD_PROJECT="";
 cd "${this.currentProject.localPath}";
-qwen -m qwen3-coder-max -y -p "${prompt.replace(/"/g, '\\"')}"`;
+qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
                 command = 'powershell.exe';
                 args = ['-NoLogo', '-NoProfile', '-Command', powershellCommand];

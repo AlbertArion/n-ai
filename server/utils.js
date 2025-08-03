@@ -1,6 +1,17 @@
 import chalk from 'chalk';
 import fs from 'fs';
-import { CONFIG, LOG_LEVELS, LOG_LEVEL } from './config.js';
+import { CONFIG } from './config.js';
+
+// 日志级别定义
+const LOG_LEVELS = {
+    debug: 0,
+    info: 1,
+    warn: 2,
+    error: 3
+};
+
+// 当前日志级别
+const LOG_LEVEL = LOG_LEVELS[CONFIG.LOG_LEVEL] || LOG_LEVELS.info;
 
 export function log(level, ...args) {
     const icons = {

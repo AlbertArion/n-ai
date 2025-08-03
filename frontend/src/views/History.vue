@@ -14,7 +14,7 @@
           class="nav-menu"
         >
           <el-menu-item index="voice">语音输入</el-menu-item>
-          <el-menu-item index="dashboard">仪表板</el-menu-item>
+          <el-menu-item index="voice-input">语音输入</el-menu-item>
           <el-menu-item index="history">历史记录</el-menu-item>
           <el-menu-item index="settings">设置</el-menu-item>
         </el-menu>
@@ -210,6 +210,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Clock, Document } from '@element-plus/icons-vue'
 import { useSpeechStore } from '@/stores/speech'
 
 // 响应式数据
@@ -288,8 +289,8 @@ const handleMenuSelect = (key) => {
     case 'voice':
       router.push('/')
       break
-    case 'dashboard':
-      router.push('/dashboard')
+          case 'voice-input':
+        router.push('/')
       break
     case 'settings':
       router.push('/settings')

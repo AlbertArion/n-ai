@@ -1,6 +1,6 @@
 import fs from 'fs';
 import { log } from './utils.js';
-import { CONFIG } from './config.js';
+import { CONFIG, getApiKey } from './config.js';
 import OpenAI from 'openai';
 
 /**
@@ -14,8 +14,7 @@ import OpenAI from 'openai';
  */
 
 const openai = new OpenAI({
-    // 若没有配置环境变量，请用百炼API Key将下行替换为：apiKey: "sk-xxx",
-    apiKey: "sk-94f7879f91794dc38fbb0d63f6456de9",
+    apiKey: getApiKey(),
     baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
 });
 

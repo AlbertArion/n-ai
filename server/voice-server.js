@@ -1,19 +1,23 @@
+import 'dotenv/config';
 import express from 'express';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import { log } from './utils.js';
 import cors from 'cors';
+import fileUpload from 'express-fileupload';
 import ProjectClassifier from './project-classifier.js';
 import PRDEnhancer from './prd-enhancer.js';
 import MedicalSpeechEnhancer from './medical-speech-enhancer.js';
 import processDemoRoutes from './processDemoRoutes.js';
+import wechatTTS from './wechat-tts.js';
+import { CONFIG, validateConfig, getApiKey, isDevMode } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
-const PORT = 3001;
+const PORT = CONFIG.PORT;
 
 // 初始化项目分类器、PRD增强器和医疗语音增强器
 const projectClassifier = new ProjectClassifier();
@@ -49,6 +53,11 @@ app.use(cors({
     credentials: true
 }));
 app.use(express.json());
+app.use(fileUpload({
+    limits: { fileSize: 50 * 1024 * 1024 }, // 50MB限制
+    useTempFiles: true,
+    tempFileDir: '/tmp/'
+}));
 
 // 日志中间件
 app.use((req, res, next) => {
@@ -70,6 +79,218 @@ app.get('/process-demo', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'src', 'process-demo', 'index.html'));
 });
 app.use('/process-demo/api', processDemoRoutes);
+
+// 音频转文字API
+app.post('/api/audio/transcribe', async (req, res) => {
+    try {
+        if (!req.files || !req.files.audio) {
+            return res.status(400).json({
+                success: false,
+                error: '请上传音频文件'
+            });
+        }
+
+        const audioFile = req.files.audio;
+        const options = req.body.options ? JSON.parse(req.body.options) : {};
+        
+        log('info', `收到音频转文字请求，文件大小: ${audioFile.size} bytes`);
+
+        // 检测环境，选择不同的TTS服务
+        const userAgent = req.headers['user-agent'] || '';
+        const isWeChat = /MicroMessenger/i.test(userAgent);
+        
+        let transcriptionResult;
+        
+        if (isWeChat) {
+            // 微信环境使用微信TTS SDK
+            transcriptionResult = await transcribeWithWeChat(audioFile, options);
+        } else {
+            // 网页环境使用通义大模型TTS接口
+            transcriptionResult = await transcribeWithTongyi(audioFile, options);
+        }
+
+        if (!transcriptionResult.success) {
+            return res.status(500).json({
+                success: false,
+                error: transcriptionResult.error || '语音转文字失败'
+            });
+        }
+
+        // 使用医疗语音增强器进行进一步优化
+        const enhancedResult = await enhanceTranscriptionWithAI(transcriptionResult, options);
+
+        res.json({
+            success: true,
+            transcription: enhancedResult.enhancedText || transcriptionResult.transcription,
+            confidence: enhancedResult.confidence || transcriptionResult.confidence,
+            language: transcriptionResult.language || 'zh-CN',
+            processingStages: enhancedResult.processingStages || [],
+            medicalTerms: enhancedResult.medicalTerms || [],
+            classification: enhancedResult.classification || null,
+            originalText: transcriptionResult.transcription
+        });
+
+    } catch (error) {
+        log('error', `音频转文字处理失败: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '服务器内部错误，请稍后重试'
+        });
+    }
+});
+
+// 使用AI增强语音转文字结果
+async function enhanceTranscriptionWithAI(transcriptionResult, options) {
+    try {
+        log('info', '开始使用AI增强语音转文字结果');
+        
+        const audioContext = {
+            timestamp: new Date().toISOString(),
+            userAgent: options.userAgent || 'unknown',
+            recordingDuration: options.recordingDuration || 0
+        };
+
+        const userContext = {
+            currentProject: options.currentProject || 'medical',
+            userPreferences: {
+                language: options.language || 'zh-CN',
+                domain: options.domain || 'medical'
+            }
+        };
+
+        // 使用医疗语音增强器
+        const enhancedResult = await medicalSpeechEnhancer.enhanceSpeechRecognition({
+            rawText: transcriptionResult.transcription,
+            audioContext,
+            userContext,
+            domain: options.domain || 'medical'
+        });
+
+        if (enhancedResult.success) {
+            log('info', `AI增强完成，原始文本: ${transcriptionResult.transcription.substring(0, 30)}...`);
+            log('info', `增强后文本: ${enhancedResult.enhancedText.substring(0, 30)}...`);
+            return enhancedResult;
+        } else {
+            log('warn', 'AI增强失败，返回原始结果');
+            return {
+                enhancedText: transcriptionResult.transcription,
+                confidence: transcriptionResult.confidence,
+                processingStages: [
+                    { stage: 'original', text: transcriptionResult.transcription }
+                ]
+            };
+        }
+    } catch (error) {
+        log('error', `AI增强过程出错: ${error.message}`);
+        // 返回原始结果，不中断流程
+        return {
+            enhancedText: transcriptionResult.transcription,
+            confidence: transcriptionResult.confidence,
+            processingStages: [
+                { stage: 'original', text: transcriptionResult.transcription }
+            ]
+        };
+    }
+}
+
+// 文字转语音API
+app.post('/api/audio/tts', async (req, res) => {
+    try {
+        const { text, options } = req.body;
+        
+        if (!text || typeof text !== 'string') {
+            return res.status(400).json({
+                success: false,
+                error: '请提供有效的文本内容'
+            });
+        }
+
+        log('info', `收到文字转语音请求: ${text.substring(0, 50)}...`);
+
+        // 检测环境，选择不同的TTS服务
+        const userAgent = req.headers['user-agent'] || '';
+        const isWeChat = /MicroMessenger/i.test(userAgent);
+        
+        let ttsResult;
+        
+        if (isWeChat) {
+            // 微信环境使用微信TTS SDK
+            ttsResult = await ttsWithWeChat(text, options);
+        } else {
+            // 网页环境使用通义大模型TTS接口
+            ttsResult = await ttsWithTongyi(text, options);
+        }
+
+        if (!ttsResult.success) {
+            return res.status(500).json({
+                success: false,
+                error: ttsResult.error || '文字转语音失败'
+            });
+        }
+
+        // 设置响应头
+        res.setHeader('Content-Type', 'audio/wav');
+        res.setHeader('Content-Disposition', 'attachment; filename="speech.wav"');
+        
+        // 发送音频数据
+        res.send(ttsResult.audioBuffer);
+
+    } catch (error) {
+        log('error', `文字转语音处理失败: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '服务器内部错误，请稍后重试'
+        });
+    }
+});
+
+// 获取可用语音列表API
+app.get('/api/audio/voices', (req, res) => {
+    try {
+        const userAgent = req.headers['user-agent'] || '';
+        const isWeChat = /MicroMessenger/i.test(userAgent);
+        
+        let voices;
+        
+        if (isWeChat) {
+            // 微信环境返回微信支持的语音列表
+            try {
+                wechatTTS.validateConfig();
+                voices = wechatTTS.getSupportedVoices();
+            } catch (error) {
+                log('error', `微信配置验证失败: ${error.message}`);
+                voices = [
+                    { label: '女声1', value: 1, lang: 'zh_CN' },
+                    { label: '男声1', value: 2, lang: 'zh_CN' },
+                    { label: '女声2', value: 3, lang: 'zh_CN' },
+                    { label: '男声2', value: 4, lang: 'zh_CN' }
+                ];
+            }
+        } else {
+            // 网页环境返回通义大模型支持的语音列表
+            voices = [
+                { label: '小冰 (女声)', value: 'zh-CN-XiaoxiaoNeural', lang: 'zh-CN' },
+                { label: '云扬 (男声)', value: 'zh-CN-YunyangNeural', lang: 'zh-CN' },
+                { label: '晓伊 (女声)', value: 'zh-CN-XiaoyiNeural', lang: 'zh-CN' },
+                { label: '云枫 (男声)', value: 'zh-CN-YunfengNeural', lang: 'zh-CN' },
+                { label: '云泽 (男声)', value: 'zh-CN-YunzeNeural', lang: 'zh-CN' },
+                { label: '晓晓 (女声)', value: 'zh-CN-XiaoxuanNeural', lang: 'zh-CN' }
+            ];
+        }
+
+        res.json({
+            success: true,
+            voices: voices
+        });
+
+    } catch (error) {
+        log('error', `获取语音列表失败: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '获取语音列表失败'
+        });
+    }
+});
 
 // 语音转文字API - 医疗增强版（支持大模型优化和智能分类）
 app.post('/api/voice-to-prd', async (req, res) => {
@@ -385,11 +606,226 @@ app.use((req, res) => {
     });
 });
 
+// TTS处理函数
+async function transcribeWithWeChat(audioFile, options) {
+    try {
+        log('info', '使用微信语音识别API进行语音转文字');
+        
+        // 验证微信配置
+        wechatTTS.validateConfig();
+        
+        // 读取音频文件数据
+        const audioBuffer = audioFile.data;
+        
+        // 调用微信语音识别API
+        const result = await wechatTTS.speechToText(audioBuffer, {
+            format: options.format || 'wav',
+            rate: options.rate || 16000,
+            channel: options.channel || 1,
+            lang: options.lang || 'zh_CN'
+        });
+        
+        if (result.success) {
+            log('info', `微信语音识别成功: ${result.transcription}`);
+            return result;
+        } else {
+            log('error', `微信语音识别失败: ${result.error}`);
+            return result;
+        }
+        
+    } catch (error) {
+        log('error', `微信语音识别失败: ${error.message}`);
+        return {
+            success: false,
+            error: `微信语音识别失败: ${error.message}`
+        };
+    }
+}
+
+async function transcribeWithTongyi(audioFile, options) {
+    try {
+        log('info', '使用通义大模型语音识别接口进行语音转文字');
+        
+        // 使用统一配置
+        const TONGYI_API_KEY = getApiKey();
+        const TONGYI_STT_URL = CONFIG.TONGYI_STT_URL;
+        
+        // 检查API密钥
+        if (!TONGYI_API_KEY) {
+            log('error', '未配置通义大模型API密钥');
+            return {
+                success: false,
+                error: '未配置通义大模型API密钥，请在环境变量中设置TONGYI_API_KEY'
+            };
+        }
+        
+        // 将音频文件转换为base64
+        const audioBuffer = audioFile.data;
+        const base64Audio = audioBuffer.toString('base64');
+        
+        // 准备请求数据
+        const requestData = {
+            model: 'speech-translation-v1',
+            input: {
+                audio: base64Audio,
+                format: 'wav',
+                sample_rate: 16000
+            },
+            parameters: {
+                language: options.language || 'zh',
+                task: 'transcription'
+            }
+        };
+        
+        // 调用通义大模型API
+        const response = await fetch(TONGYI_STT_URL, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${TONGYI_API_KEY}`,
+                'Content-Type': 'application/json',
+                'X-DashScope-SSE': 'disable'
+            },
+            body: JSON.stringify(requestData)
+        });
+        
+        if (!response.ok) {
+            throw new Error(`API请求失败: ${response.status} ${response.statusText}`);
+        }
+        
+        const result = await response.json();
+        
+        if (result.output && result.output.text) {
+            log('info', `通义大模型语音识别成功: ${result.output.text.substring(0, 50)}...`);
+            return {
+                success: true,
+                transcription: result.output.text,
+                confidence: result.output.confidence || 0.90,
+                language: result.output.language || 'zh-CN'
+            };
+        } else {
+            throw new Error('API返回数据格式错误');
+        }
+        
+    } catch (error) {
+        log('error', `通义大模型语音识别失败: ${error.message}`);
+        
+        // 如果API调用失败，返回错误而不是模拟数据
+        return {
+            success: false,
+            error: `通义大模型语音识别失败: ${error.message}`
+        };
+    }
+}
+
+async function ttsWithWeChat(text, options) {
+    try {
+        log('info', '使用微信TTS API进行文字转语音');
+        
+        // 验证微信配置
+        wechatTTS.validateConfig();
+        
+        // 调用微信TTS API
+        const result = await wechatTTS.textToSpeech(text, {
+            lang: options.lang || 'zh_CN',
+            speed: options.speed || 1.0,
+            volume: options.volume || 1.0,
+            pitch: options.pitch || 1.0,
+            voice: options.voice || 1,
+            format: options.format || 'mp3'
+        });
+        
+        if (result.success) {
+            log('info', `微信TTS转换成功: ${text.substring(0, 50)}...`);
+            return result;
+        } else {
+            log('error', `微信TTS转换失败: ${result.error}`);
+            return result;
+        }
+        
+    } catch (error) {
+        log('error', `微信TTS转换失败: ${error.message}`);
+        return {
+            success: false,
+            error: `微信TTS转换失败: ${error.message}`
+        };
+    }
+}
+
+async function ttsWithTongyi(text, options) {
+    try {
+        log('info', '使用通义大模型TTS接口进行文字转语音');
+        
+        // 使用统一配置
+        const TONGYI_API_KEY = getApiKey();
+        const TONGYI_TTS_URL = CONFIG.TONGYI_TTS_URL;
+        
+        // 检查API密钥
+        if (!TONGYI_API_KEY) {
+            log('error', '未配置通义大模型API密钥');
+            return {
+                success: false,
+                error: '未配置通义大模型API密钥，请在环境变量中设置TONGYI_API_KEY'
+            };
+        }
+        
+        // 准备请求数据
+        const requestData = {
+            model: 'speech-sambert-hifigan',
+            input: {
+                text: text
+            },
+            parameters: {
+                voice: options.voice || 'zh-CN-XiaoxiaoNeural',
+                speed: options.speed || 1.0,
+                pitch: options.pitch || 1.0,
+                volume: options.volume || 1.0
+            }
+        };
+        
+        // 调用通义大模型TTS API
+        const response = await fetch(TONGYI_TTS_URL, {
+            method: 'POST',
+            headers: {
+                'Authorization': `Bearer ${TONGYI_API_KEY}`,
+                'Content-Type': 'application/json',
+                'X-DashScope-SSE': 'disable'
+            },
+            body: JSON.stringify(requestData)
+        });
+        
+        if (!response.ok) {
+            throw new Error(`API请求失败: ${response.status} ${response.statusText}`);
+        }
+        
+        // 获取音频数据
+        const audioBuffer = await response.arrayBuffer();
+        
+        log('info', `通义大模型TTS转换成功: ${text.substring(0, 50)}...`);
+        
+        return {
+            success: true,
+            audioBuffer: Buffer.from(audioBuffer)
+        };
+        
+    } catch (error) {
+        log('error', `通义大模型TTS转语音失败: ${error.message}`);
+        
+        // 如果API调用失败，返回错误而不是模拟数据
+        return {
+            success: false,
+            error: `通义大模型TTS转语音失败: ${error.message}`
+        };
+    }
+}
+
 // 启动服务器
 app.listen(PORT, () => {
-    log('info', `🚀 前端服务器已启动，端口: ${PORT}`);
-    log('info', `🔗 访问地址: http://localhost:${PORT}`);
+    log('info', `🚀 语音服务器已启动，端口: ${PORT}`);
+    log('info', `🔗 访问地址: http://${CONFIG.HOST}:${PORT}`);
     log('info', `📱 前端页面: http://localhost:3000`);
+    
+    // 验证配置
+    validateConfig();
 });
 
 export default app; 

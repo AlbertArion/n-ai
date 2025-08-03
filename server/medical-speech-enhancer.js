@@ -3,6 +3,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import OpenAI from 'openai';
 import { log } from './utils.js';
+import { getApiKey } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -10,7 +11,7 @@ const __dirname = path.dirname(__filename);
 class MedicalSpeechEnhancer {
     constructor() {
         this.openai = new OpenAI({
-            apiKey: "sk-94f7879f91794dc38fbb0d63f6456de9",
+            apiKey: getApiKey(),
             baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
         });
         

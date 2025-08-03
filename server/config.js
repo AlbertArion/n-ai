@@ -1,38 +1,106 @@
-// 日志级别配置
-const LOG_LEVELS = {
-    debug: 0,
-    info: 1,
-    warn: 2,
-    error: 3
+// 统一配置文件
+export const CONFIG = {
+  // 通义大模型API配置
+  TONGYI_API_KEY: process.env.TONGYI_API_KEY || 'sk-94f7879f91794dc38fbb0d63f6456de9',
+  TONGYI_STT_URL: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/speech-translation/transcription',
+  TONGYI_TTS_URL: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/text2audio/speech-sambert-hifigan',
+  
+  // 服务器配置
+  PORT: process.env.PORT || 3001,
+  HOST: process.env.HOST || 'localhost',
+  
+  // 微信配置
+  WECHAT_APP_ID: process.env.WECHAT_APP_ID || 'wx7a339130c3ff4961',
+  WECHAT_APP_SECRET: process.env.WECHAT_APP_SECRET || 'fab5faee1818851ee8bd465b72245bba',
+  
+  // 开发模式配置
+  DEV_MODE: process.env.NODE_ENV !== 'production',
+  
+  // 日志配置
+  LOG_LEVEL: process.env.LOG_LEVEL || 'info',
+  
+  // 文件上传配置
+  MAX_FILE_SIZE: 50 * 1024 * 1024, // 50MB
+  ALLOWED_AUDIO_TYPES: ['audio/wav', 'audio/mp3', 'audio/webm', 'audio/ogg'],
+  
+  // 医疗语音增强配置
+  MEDICAL_DOMAIN: 'medical',
+  DEFAULT_LANGUAGE: 'zh-CN',
+  DEFAULT_CONFIDENCE: 0.8,
+  
+  // 项目分类配置
+  CLASSIFICATION_THRESHOLD: 0.6,
+  
+  // 缓存配置
+  CACHE_TTL: 3600, // 1小时
 };
 
-// 当前日志级别
-const LOG_LEVEL = process.env.LOG_LEVEL ? LOG_LEVELS[process.env.LOG_LEVEL.toLowerCase()] : LOG_LEVELS.info;
+// 检查配置是否有效
+export function validateConfig() {
+  const errors = [];
+  
+  if (!CONFIG.TONGYI_API_KEY) {
+    errors.push('TONGYI_API_KEY 未配置 - 请在环境变量中设置真实的API密钥');
+  }
+  
+  if (!CONFIG.WECHAT_APP_ID) {
+    errors.push('WECHAT_APP_ID 未配置 - 请在环境变量中设置微信AppId');
+  }
+  
+  if (!CONFIG.WECHAT_APP_SECRET) {
+    errors.push('WECHAT_APP_SECRET 未配置 - 请在环境变量中设置微信AppSecret');
+  }
+  
+  if (CONFIG.DEV_MODE) {
+    console.log('🔧 开发模式已启用');
+  }
+  
+  if (errors.length > 0) {
+    console.error('❌ 配置错误:', errors.join(', '));
+    console.error('💡 请设置环境变量:');
+    console.error('   TONGYI_API_KEY=your_actual_api_key');
+    console.error('   WECHAT_APP_ID=your_wechat_app_id');
+    console.error('   WECHAT_APP_SECRET=your_wechat_app_secret');
+  }
+  
+  return errors.length === 0;
+}
 
-// 主配置对象
-const CONFIG = {
-    // 项目信息
-    projectName: process.env.PROJECT_NAME || 'AI-Niuma',
-    projectVersion: process.env.PROJECT_VERSION || '1.0.0',
-    
-    // AI模型配置
-    model: process.env.MODEL || 'qwen3-coder-max',
-    maxTokens: parseInt(process.env.MAX_TOKENS || '4000'),
-    temperature: parseFloat(process.env.TEMPERATURE || '0.7'),
-    
-    // 功能配置
-    useChinese: process.env.USE_CHINESE === 'true' || true,
-    debug: process.env.DEBUG === 'true' || false,
-    
-    // 任务配置
-    defaultSubtasks: parseInt(process.env.DEFAULT_SUBTASKS || '3'),
-    defaultPriority: process.env.DEFAULT_PRIORITY || 'medium',
-    
-    // 日志配置
-    logLevel: process.env.LOG_LEVEL || 'info',
-    
-    // API配置
-    geminiBaseUrl: process.env.GEMINI_BASE_URL || 'https://dashscope.aliyuncs.com/compatible-mode/v1'
-};
+// 获取API密钥（带验证）
+export function getApiKey() {
+  if (!CONFIG.TONGYI_API_KEY) {
+    throw new Error('TONGYI_API_KEY 未配置，请在环境变量中设置真实的API密钥');
+  }
+  return CONFIG.TONGYI_API_KEY;
+}
 
-export { CONFIG, LOG_LEVELS, LOG_LEVEL }; 
+// 获取微信AppId（带验证）
+export function getWechatAppId() {
+  if (!CONFIG.WECHAT_APP_ID) {
+    throw new Error('WECHAT_APP_ID 未配置，请在环境变量中设置微信AppId');
+  }
+  return CONFIG.WECHAT_APP_ID;
+}
+
+// 获取微信AppSecret（带验证）
+export function getWechatAppSecret() {
+  if (!CONFIG.WECHAT_APP_SECRET) {
+    throw new Error('WECHAT_APP_SECRET 未配置，请在环境变量中设置微信AppSecret');
+  }
+  return CONFIG.WECHAT_APP_SECRET;
+}
+
+// 获取微信配置（带验证）
+export function getWechatConfig() {
+  return {
+    appId: getWechatAppId(),
+    appSecret: getWechatAppSecret()
+  };
+}
+
+// 检查是否为开发模式
+export function isDevMode() {
+  return CONFIG.DEV_MODE;
+}
+
+export default CONFIG; 

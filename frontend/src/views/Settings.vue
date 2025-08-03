@@ -14,7 +14,7 @@
           class="nav-menu"
         >
           <el-menu-item index="voice">语音输入</el-menu-item>
-          <el-menu-item index="dashboard">仪表板</el-menu-item>
+          <el-menu-item index="voice-input">语音输入</el-menu-item>
           <el-menu-item index="history">历史记录</el-menu-item>
           <el-menu-item index="settings">设置</el-menu-item>
         </el-menu>
@@ -286,9 +286,20 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { 
+  Setting, 
+  Microphone, 
+  Cpu, 
+  FolderOpened, 
+  Monitor, 
+  DataAnalysis, 
+  Download, 
+  Upload, 
+  Delete 
+} from '@element-plus/icons-vue'
 import { useSpeechStore } from '@/stores/speech'
 
 // 响应式数据
@@ -351,8 +362,8 @@ const handleMenuSelect = (key) => {
     case 'voice':
       router.push('/')
       break
-    case 'dashboard':
-      router.push('/dashboard')
+          case 'voice-input':
+        router.push('/')
       break
     case 'history':
       router.push('/history')

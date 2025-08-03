@@ -37,6 +37,67 @@ export function useMedicalSpeechAPI() {
   const loading = ref(false)
   const error = ref(null)
 
+  // 上传音频文件进行语音转文字
+  const uploadAudioForTranscription = async (audioBlob, options = {}) => {
+    loading.value = true
+    error.value = null
+    
+    try {
+      const formData = new FormData()
+      formData.append('audio', audioBlob, 'recording.wav')
+      formData.append('options', JSON.stringify(options))
+      
+      const response = await api.post('/audio/transcribe', formData, {
+        headers: {
+          'Content-Type': 'multipart/form-data'
+        }
+      })
+      return response
+    } catch (err) {
+      error.value = err.message || '语音转文字失败'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 文字转语音
+  const textToSpeech = async (text, options = {}) => {
+    loading.value = true
+    error.value = null
+    
+    try {
+      const response = await api.post('/audio/tts', {
+        text,
+        options: {
+          voice: options.voice || 'zh-CN-XiaoxiaoNeural',
+          speed: options.speed || 1.0,
+          pitch: options.pitch || 1.0,
+          ...options
+        }
+      }, {
+        responseType: 'blob'
+      })
+      return response
+    } catch (err) {
+      error.value = err.message || '文字转语音失败'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 获取可用的语音列表
+  const getAvailableVoices = async () => {
+    try {
+      const response = await api.get('/audio/voices')
+      return response
+    } catch (err) {
+      console.error('获取语音列表失败:', err)
+      return { success: false, voices: [] }
+    }
+  }
+
   // 发送语音到PRD
   const sendVoiceToPRD = async (data) => {
     loading.value = true
@@ -163,6 +224,9 @@ export function useMedicalSpeechAPI() {
   return {
     loading,
     error,
+    uploadAudioForTranscription,
+    textToSpeech,
+    getAvailableVoices,
     sendVoiceToPRD,
     getPRDContent,
     clearPRD,

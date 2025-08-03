@@ -1,285 +1,204 @@
-# 🤖 AI Agent自动需求分析编码助手 (Niuma)
+# Niuma 医疗语音增强系统
 
-> 支持语音输入转文字并自动添加到PRD文档再到代码自动生成的智能开发助手
+基于AI的医疗语音识别增强系统，支持多领域医疗术语优化和智能项目分类。
 
-[![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
-[![License](https://img.shields.io/badge/License-ISC-blue.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/Version-0.0.1-orange.svg)](package.json)
+## 🚀 功能特性
 
-## 📖 项目简介
+### 核心功能
+- **语音识别**: 支持实时语音转文字，自动优化识别结果
+- **医疗术语增强**: 基于医疗领域知识库，智能纠正和优化医疗术语
+- **智能分类**: 自动识别需求类型并分类到相应项目
+- **PRD生成**: 自动生成产品需求文档
+- **实时反馈**: 提供处理进度和服务器日志的实时反馈
 
-Niuma是一个基于AI的智能开发助手，实现了从语音输入到代码生成的完整自动化流程。它能够：
+### 技术特性
+- **多环境支持**: 支持微信环境和网页环境
+- **TTS集成**: 支持文字转语音功能
+- **响应式设计**: 适配桌面和移动设备
+- **实时通信**: WebSocket支持实时状态更新
 
-- 🎤 **语音识别**：实时将语音转换为文字
-- 📝 **PRD生成**：自动创建和更新产品需求文档
-- 🎯 **项目分类**：智能识别需求所属的项目和功能模块
-- 📋 **任务分解**：将PRD需求自动拆解为具体的开发任务
-- 🤖 **AI编码**：基于任务描述自动生成代码
+## 📋 系统要求
 
-## ✨ 核心功能
+- Node.js 16.0+
+- npm 或 yarn
+- 现代浏览器（Chrome、Firefox、Safari、Edge）
 
-### 🎤 语音输入转文字
-- 基于Web Speech API的实时语音识别
-- 支持中文语音识别
-- 移动端适配和响应式设计
-- 实时反馈和状态显示
+## 🛠️ 安装和运行
 
-### 📝 PRD文档管理
-- 自动创建和更新PRD文档
-- 智能项目分类和匹配
-- 需求增强和结构化处理
-- 版本控制和历史记录
-
-### 🎯 智能项目分类
-- 多维度项目匹配算法
-- 支持关键词、功能、技术栈匹配
-- 自动识别新增模块或迭代需求
-- 项目映射配置管理
-
-### 📋 任务分解
-- AI驱动的需求分析
-- 智能任务拆分和优先级排序
-- 结构化任务输出
-- 支持自定义任务数量
-
-### 🤖 AI代码生成
-- 基于Qwen/Gemini的代码生成
-- 跨平台CLI工具集成
-- 代码验证和语法检查
-- 自动保存和文件管理
-
-## 🏗️ 技术架构
-
-### 前端技术栈
-- **HTML5/CSS3**：现代化UI界面
-- **JavaScript ES6+**：响应式交互
-- **Web Speech API**：语音识别功能
-- **WebSocket**：实时通信
-
-### 后端技术栈
-- **Node.js**：运行时环境
-- **Express.js**：Web服务器框架
-- **WebSocket (ws)**：实时通信
-- **Chokidar**：文件监控
-- **OpenAI/Qwen API**：AI模型集成
-
-### 核心模块
-```
-niuma/
-├── server/                 # 后端服务模块
-│   ├── prd-monitor-service.js    # PRD监控服务
-│   ├── aicoder.js               # AI代码生成器
-│   ├── project-classifier.js    # 项目分类器
-│   ├── prd-enhancer.js         # PRD增强器
-│   ├── task-manager.js         # 任务管理器
-│   ├── ai-server.js           # AI服务接口
-│   ├── voice-server.js        # 语音服务
-│   └── utils.js              # 工具函数
-├── frontend/               # 前端界面
-│   └── voice-input.html    # 语音输入页面
-├── new/                   # 工作目录
-│   ├── prd.txt           # PRD文档
-│   ├── tasks.json        # 任务文件
-│   └── task_*.txt        # 具体任务文件
-└── project-mapping.json  # 项目映射配置
-```
-
-## 🚀 快速开始
-
-### 环境要求
-- Node.js 18.0.0 或更高版本
-- npm 或 yarn 包管理器
-- 支持Web Speech API的现代浏览器
-
-### 安装依赖
+### 1. 克隆项目
 ```bash
-# 克隆项目
 git clone <repository-url>
 cd niuma
+```
 
-# 安装依赖
+### 2. 安装依赖
+```bash
+# 安装前端依赖
+cd frontend
+npm install
+
+# 安装后端依赖
+cd ../server
 npm install
 ```
 
-### 配置环境
-```bash
-# 复制配置文件
-cp .env.example .env
+### 3. 配置环境变量
+在 `server` 目录下创建 `.env` 文件：
+```env
+# 通义大模型API配置（可选）
+TONGYI_API_KEY=your_tongyi_api_key
+TONGYI_API_URL=https://dashscope.aliyuncs.com/api/v1/services/aigc/text2audio/speech-sambert-hifigan
 
-# 编辑配置文件
-vim .env
+# 微信TTS配置（可选）
+WECHAT_APP_ID=your_wechat_app_id
+WECHAT_APP_SECRET=your_wechat_app_secret
 ```
 
-### 启动服务
+### 4. 启动服务
 ```bash
-# 启动PRD监控服务（推荐）
-npm run prd-monitor
+# 启动后端服务器（端口3001）
+cd server
+node voice-server.js
 
-# 或启动语音服务
-npm run voice
-
-# 或启动开发模式
+# 启动前端开发服务器（端口3000）
+cd frontend
 npm run dev
 ```
 
-## 📖 使用指南
+### 5. 访问应用
+打开浏览器访问：http://localhost:3000
 
-### 1. 语音输入转PRD
-1. 打开浏览器访问 `http://localhost:3000`
-2. 点击麦克风按钮开始录音
-3. 说出你的需求描述
-4. 系统自动将语音转换为文字并保存到PRD
+## 🎯 使用指南
 
-### 2. 自动项目分类
-系统会自动分析PRD内容，匹配到相应的项目：
-- 基于关键词匹配
-- 功能特性匹配
-- 技术栈匹配
-- 项目名称匹配
+### 语音输入
+1. 点击录音按钮开始录音
+2. 说话完成后再次点击停止录音
+3. 系统自动将语音转换为文字
+4. 自动发送给AI进行医疗术语优化和分类
 
-### 3. 任务分解
-PRD更新后，系统自动：
-- 分析需求内容
-- 拆解为具体任务
-- 设置优先级
-- 生成任务文件
+### 文字输入
+1. 在输入框中输入文字
+2. 点击发送按钮或按 Ctrl+Enter
+3. 系统自动处理并生成响应
 
-### 4. AI代码生成
-基于分解的任务，系统自动：
-- 调用AI模型生成代码
-- 保存到对应项目目录
-- 进行代码验证
-- 生成执行报告
+### 查看记录
+1. 点击右上角"语音记录"按钮
+2. 查看历史语音识别记录
+3. 点击记录可重新使用
 
-## 🔧 配置说明
+## 🏗️ 项目结构
 
-### 项目映射配置
-编辑 `project-mapping.json` 文件来配置项目映射：
+```
+niuma/
+├── frontend/                 # 前端Vue.js应用
+│   ├── src/
+│   │   ├── views/           # 页面组件
+│   │   ├── stores/          # Pinia状态管理
+│   │   ├── composables/     # 组合式函数
+│   │   └── router/          # 路由配置
+│   ├── public/              # 静态资源
+│   └── package.json
+├── server/                  # 后端Node.js服务
+│   ├── voice-server.js      # 主服务器文件
+│   ├── medical-speech-enhancer.js  # 医疗语音增强器
+│   ├── prd-enhancer.js      # PRD文档增强器
+│   ├── project-classifier.js # 项目分类器
+│   └── wechat-tts.js        # 微信TTS集成
+├── data/                    # 数据文件
+│   └── medical-terms.json   # 医疗术语库
+└── README.md
+```
 
-```json
+## 🔧 API接口
+
+### 语音转文字
+```
+POST /api/audio/transcribe
+Content-Type: multipart/form-data
+
+参数:
+- audio: 音频文件
+- options: 配置选项
+```
+
+### 文字转语音
+```
+POST /api/audio/tts
+Content-Type: application/json
+
+参数:
 {
-  "name": "项目名称",
-  "displayName": "显示名称",
-  "description": "项目描述",
-  "keywords": ["关键词1", "关键词2"],
-  "features": ["功能1", "功能2"],
-  "techStack": ["技术栈1", "技术栈2"],
-  "port": 3000,
-  "localPath": "/path/to/project"
+  "text": "要转换的文字",
+  "options": {
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "speed": 1.0
+  }
 }
 ```
 
-### AI模型配置
-在 `server/config.js` 中配置AI模型：
+### 语音到PRD
+```
+POST /api/voice-to-prd
+Content-Type: application/json
 
-```javascript
-const CONFIG = {
-  model: 'qwen-max-latest',
-  maxTokens: 4000,
-  temperature: 0.7,
-  // ... 其他配置
-};
+参数:
+{
+  "text": "语音识别文字",
+  "audioContext": {
+    "timestamp": "2024-01-01T00:00:00Z",
+    "userAgent": "浏览器信息",
+    "recordingDuration": 10
+  },
+  "userContext": {
+    "currentProject": "medical",
+    "userPreferences": {
+      "language": "zh-CN",
+      "domain": "medical"
+    }
+  }
+}
 ```
 
-## 📡 API接口
+## 🎨 界面预览
 
-### HTTP API
-- `GET /health` - 健康检查
-- `GET /api/prd` - 获取PRD内容
-- `POST /api/process-prd` - 手动处理PRD
-- `GET /api/projects` - 获取项目信息
+### 主界面
+- 现代化的聊天界面设计
+- 实时语音识别状态显示
+- 进度条和服务器日志反馈
+- 响应式布局适配各种设备
 
-### WebSocket API
-- `get_prd` - 获取PRD内容
-- `clear_prd` - 清空PRD文件
-- `process_prd` - 处理PRD更新
-
-## 🛠️ 开发指南
-
-### 项目结构
-```
-niuma/
-├── server/                 # 后端服务
-│   ├── prd-monitor-service.js    # 主服务
-│   ├── aicoder.js               # AI编码器
-│   ├── project-classifier.js    # 项目分类器
-│   └── ...
-├── frontend/               # 前端界面
-├── new/                   # 工作目录
-└── tests/                 # 测试文件
-```
-
-### 添加新项目
-1. 在 `project-mapping.json` 中添加项目配置
-2. 运行测试验证分类准确性：
-   ```bash
-   npm run test-classifier
-   ```
-
-### 自定义AI模型
-1. 修改 `server/config.js` 中的模型配置
-2. 在 `server/ai-server.js` 中实现新的AI接口
-3. 更新 `server/aicoder.js` 中的调用逻辑
-
-## 🧪 测试
-
-### 运行测试
-```bash
-# 测试项目分类器
-npm run test-classifier
-
-# 测试AI编码器
-npm run aicoder
-
-# 测试PRD监控服务
-node test-niuma-preview.js
-```
-
-### 测试页面
-访问 `prd-monitor-test.html` 进行交互式测试：
-- 连接WebSocket服务
-- 输入PRD内容
-- 触发处理流程
-- 查看处理结果
-
-## 📊 监控和日志
-
-### 日志文件
-- `prd-monitor.log` - PRD监控服务日志
-- 控制台输出 - 实时运行状态
-
-### 监控指标
-- PRD处理状态
-- 项目分类准确率
-- AI代码生成成功率
-- 服务响应时间
+### 侧边栏
+- 语音识别历史记录
+- 置信度显示
+- 快速重新使用功能
 
 ## 🔍 故障排除
 
 ### 常见问题
 
-1. **语音识别不工作**
-   - 检查浏览器是否支持Web Speech API
-   - 确认麦克风权限已授权
-   - 使用HTTPS或localhost环境
+1. **麦克风权限被拒绝**
+   - 检查浏览器设置中的麦克风权限
+   - 确保网站使用HTTPS协议
 
-2. **AI代码生成失败**
-   - 检查AI模型配置
-   - 确认API密钥有效
-   - 查看错误日志
+2. **语音识别失败**
+   - 检查网络连接
+   - 确认API密钥配置正确
+   - 查看浏览器控制台错误信息
 
-3. **项目分类不准确**
-   - 更新 `project-mapping.json` 配置
-   - 添加更多关键词和特征
-   - 调整匹配阈值
+3. **服务器连接失败**
+   - 确认后端服务器正在运行
+   - 检查端口3001是否被占用
+   - 查看服务器日志
 
 ### 调试模式
 ```bash
-# 启用调试模式
-DEBUG=true npm run prd-monitor
+# 前端调试
+cd frontend
+npm run dev -- --debug
 
-# 查看详细日志
-LOG_LEVEL=debug npm run prd-monitor
+# 后端调试
+cd server
+DEBUG=* node voice-server.js
 ```
 
 ## 🤝 贡献指南
@@ -292,27 +211,18 @@ LOG_LEVEL=debug npm run prd-monitor
 
 ## 📄 许可证
 
-本项目采用 ISC 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情
-
-## 👥 作者
-
-- **xiaokz** - *初始工作* - [GitHub](https://github.com/xiaokz)
-
-## 🙏 致谢
-
-- [Web Speech API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Speech_API)
-- [Express.js](https://expressjs.com/)
-- [Qwen AI](https://qwen.ai/)
-- [Gemini AI](https://ai.google.dev/)
+本项目采用 MIT 许可证 - 查看 [LICENSE](LICENSE) 文件了解详情
 
 ## 📞 联系方式
 
-如有问题或建议，请通过以下方式联系：
+- 项目主页: [GitHub Repository]
+- 问题反馈: [Issues]
+- 邮箱: [your-email@example.com]
 
-- 提交 [Issue](../../issues)
-- 发送邮件至：[your-email@example.com]
-- 项目主页：[https://github.com/your-username/niuma]
+## 🙏 致谢
 
----
-
-⭐ 如果这个项目对你有帮助，请给它一个星标！ 
+感谢以下开源项目的支持：
+- Vue.js - 渐进式JavaScript框架
+- Element Plus - Vue 3组件库
+- Express.js - Node.js Web框架
+- 通义大模型 - AI语音识别服务 
