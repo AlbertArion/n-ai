@@ -13,7 +13,8 @@
     "dev": "concurrently \"npm run frontend\" \"npm run voice\"",
     "prd-monitor": "node start-prd-monitor.js",
     "test-classifier": "node test-classifier.js",
-    "aicoder": "node server/aicoder.js"
+    "aicoder": "node server/aicoder.js",
+    "test-medical-speech": "node test-medical-speech.js"
   },
   "author": "xiaokz",
   "license": "ISC",

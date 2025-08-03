@@ -296,6 +296,112 @@
                 padding: 15px 20px;
             }
         }
+
+        /* 医疗语音增强样式 */
+        .enhancement-stages {
+            margin-top: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            border: 1px solid #e9ecef;
+        }
+
+        .enhancement-stage {
+            margin-bottom: 15px;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #007bff;
+        }
+
+        .enhancement-stage h4 {
+            margin: 0 0 8px 0;
+            color: #007bff;
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .enhancement-stage.medical {
+            border-left-color: #28a745;
+        }
+
+        .enhancement-stage.medical h4 {
+            color: #28a745;
+        }
+
+        .enhancement-stage.context {
+            border-left-color: #ffc107;
+        }
+
+        .enhancement-stage.context h4 {
+            color: #ffc107;
+        }
+
+        .enhancement-stage.validated {
+            border-left-color: #dc3545;
+        }
+
+        .enhancement-stage.validated h4 {
+            color: #dc3545;
+        }
+
+        .text-comparison {
+            display: flex;
+            gap: 15px;
+            margin-top: 10px;
+        }
+
+        .text-original, .text-enhanced {
+            flex: 1;
+            padding: 8px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+
+        .text-original strong, .text-enhanced strong {
+            display: block;
+            margin-bottom: 5px;
+            font-size: 11px;
+            text-transform: uppercase;
+            color: #6c757d;
+        }
+
+        .medical-terms {
+            margin-top: 10px;
+            padding: 8px;
+            background: #e8f5e8;
+            border-radius: 5px;
+            font-size: 12px;
+        }
+
+        .medical-terms strong {
+            color: #28a745;
+        }
+
+        .confidence-score {
+            display: inline-block;
+            padding: 4px 8px;
+            background: #007bff;
+            color: white;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+
+        .confidence-score.high {
+            background: #28a745;
+        }
+
+        .confidence-score.medium {
+            background: #ffc107;
+            color: #212529;
+        }
+
+        .confidence-score.low {
+            background: #dc3545;
+        }
     </style>
 </head>
 <body>
@@ -342,6 +448,14 @@
         </div>
 
         <div class="result" id="result" style="display: none;"></div>
+
+        <!-- 医疗语音增强处理阶段显示 -->
+        <div class="enhancement-stages" id="enhancementStages" style="display: none;">
+            <h3>🤖 AI医疗语音增强处理</h3>
+            <div id="enhancementContent">
+                <!-- 增强处理阶段将在这里显示 -->
+            </div>
+        </div>
     </div>
 
     <script>
@@ -372,6 +486,8 @@
                 this.sendBtn = document.getElementById('sendBtn');
                 this.loading = document.getElementById('loading');
                 this.result = document.getElementById('result');
+                this.enhancementStages = document.getElementById('enhancementStages');
+                this.enhancementContent = document.getElementById('enhancementContent');
                 this.pageTitle = document.getElementById('pageTitle');
                 this.pageDesc = document.getElementById('pageDesc');
                 this.wechatTip = document.getElementById('wechatTip');
@@ -511,6 +627,7 @@
                 this.textInput.value = '';
                 this.disableSendButton();
                 this.hideResult();
+                this.hideEnhancementStages();
             }
 
             enableSendButton() {
@@ -544,12 +661,108 @@
                 this.result.style.display = 'none';
             }
 
+            showEnhancementStages(speechEnhancement) {
+                this.enhancementContent.innerHTML = '';
+                
+                // 保存处理状态供后续使用
+                this.lastProcessedText = speechEnhancement.originalText;
+                this.lastProcessingStages = speechEnhancement.processingStages || [];
+                
+                // 显示处理阶段
+                if (speechEnhancement.processingStages) {
+                    speechEnhancement.processingStages.forEach((stage, index) => {
+                        const stageElement = this.createStageElement(stage, index);
+                        this.enhancementContent.appendChild(stageElement);
+                    });
+                }
+
+                // 显示置信度
+                const confidenceElement = this.createConfidenceElement(speechEnhancement.confidence);
+                this.enhancementContent.appendChild(confidenceElement);
+
+                // 显示医疗术语
+                if (speechEnhancement.medicalTerms && speechEnhancement.medicalTerms.length > 0) {
+                    const termsElement = this.createMedicalTermsElement(speechEnhancement.medicalTerms);
+                    this.enhancementContent.appendChild(termsElement);
+                }
+
+                this.enhancementStages.style.display = 'block';
+            }
+
+            createStageElement(stage, index) {
+                const stageNames = {
+                    'basic': '🔧 基础纠错优化',
+                    'medical': '🏥 医疗术语优化',
+                    'context': '🧠 上下文优化',
+                    'validated': '✅ 语义验证'
+                };
+
+                const stageElement = document.createElement('div');
+                stageElement.className = `enhancement-stage ${stage.stage}`;
+                
+                // 获取处理前的文本
+                let beforeText = '';
+                if (index === 0) {
+                    beforeText = this.lastProcessedText || '原始文本';
+                } else {
+                    beforeText = this.lastProcessingStages[index - 1]?.text || '上一步结果';
+                }
+                
+                stageElement.innerHTML = `
+                    <h4>${stageNames[stage.stage] || stage.stage}</h4>
+                    <div class="text-comparison">
+                        <div class="text-original">
+                            <strong>处理前</strong>
+                            <span>${beforeText}</span>
+                        </div>
+                        <div class="text-enhanced">
+                            <strong>处理后</strong>
+                            <span>${stage.text}</span>
+                        </div>
+                    </div>
+                `;
+
+                return stageElement;
+            }
+
+            createConfidenceElement(confidence) {
+                const confidenceClass = confidence >= 0.8 ? 'high' : confidence >= 0.6 ? 'medium' : 'low';
+                const confidenceText = confidence >= 0.8 ? '高' : confidence >= 0.6 ? '中' : '低';
+
+                const element = document.createElement('div');
+                element.className = 'enhancement-stage';
+                element.innerHTML = `
+                    <h4>📊 识别置信度</h4>
+                    <p>置信度评分: <span class="confidence-score ${confidenceClass}">${(confidence * 100).toFixed(1)}% (${confidenceText})</span></p>
+                `;
+
+                return element;
+            }
+
+            createMedicalTermsElement(medicalTerms) {
+                const element = document.createElement('div');
+                element.className = 'enhancement-stage medical';
+                element.innerHTML = `
+                    <h4>🏥 识别到的医疗术语</h4>
+                    <div class="medical-terms">
+                        <strong>专业术语:</strong> ${medicalTerms.join(', ')}
+                    </div>
+                `;
+
+                return element;
+            }
+
+            hideEnhancementStages() {
+                this.enhancementStages.style.display = 'none';
+            }
+
             async sendToServer() {
                 const text = this.textInput.value.trim();
                 if (!text) return;
 
                 this.showLoading();
                 this.hideResult();
+                this.hideEnhancementStages();
 
                 try {
                     const response = await fetch('http://localhost:3001/api/voice-to-prd', {
@@ -557,13 +770,29 @@
                         headers: {
                             'Content-Type': 'application/json',
                         },
-                        body: JSON.stringify({ text })
+                        body: JSON.stringify({ 
+                            text,
+                            audioContext: {
+                                timestamp: new Date().toISOString(),
+                                userAgent: navigator.userAgent
+                            },
+                            userContext: {
+                                currentProject: this.getCurrentProjectContext(),
+                                userPreferences: this.getUserPreferences()
+                            }
+                        })
                     });
 
                     const result = await response.json();
 
                     if (response.ok) {
-                        this.showResult('语音内容已成功添加到PRD文档中', true);
+                        this.showResult('医疗语音内容已成功优化、分类并添加到PRD文档中', true);
+                        
+                        // 显示医疗语音增强处理过程
+                        if (result.speechEnhancement) {
+                            this.showEnhancementStages(result.speechEnhancement);
+                        }
+                        
                         this.clearText();
                     } else {
                         this.showResult(result.error || '发送失败，请重试', false);
@@ -574,6 +803,21 @@
                 } finally {
                     this.hideLoading();
                 }
+            }
+
+            getCurrentProjectContext() {
+                // 从URL参数或本地存储获取当前项目上下文
+                const urlParams = new URLSearchParams(window.location.search);
+                return urlParams.get('project') || 'medical';
+            }
+
+            getUserPreferences() {
+                // 获取用户偏好设置
+                return {
+                    language: 'zh-CN',
+                    domain: 'medical',
+                    enhanceSpeech: true
+                };
             }
         }
 
