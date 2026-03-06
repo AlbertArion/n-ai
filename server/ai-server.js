@@ -101,42 +101,11 @@ export async function callOpenAI(prdContent, prdPath, numTasks, retryCount = 0, 
         // Use request to handle large responses and show progress
         return await handleRequest(prdContent, prdPath, numTasks, CONFIG.maxTokens, systemPrompt, knowledgeBase);
     } catch (error) {
-        // Get user-friendly error message
         console.error('Error calling OpenAI:');
         console.error(error);
-        //   const userMessage = handleOpenAIError(error);
-        //   log('error', userMessage);
-
-        //   // Check if we should retry
-        //   const shouldRetry = retryCount < 5 && (
-        //     error.details?.code === 'RESOURCE_EXHAUSTED' ||
-        //     error.message?.toLowerCase().includes('timeout') ||
-        //     error.message?.toLowerCase().includes('network') ||
-        //     error.status === 429 ||
-        //     error.message?.includes('429') ||
-        //     error.message?.toLowerCase().includes('too many requests')
-        //   );
-
-        //   if (shouldRetry) {
-        //     // For 429 errors, wait at least 30 seconds
-        //     let waitTime = (retryCount + 1) * 5000; // 5s, 10s, 15s, 20s, 25s for other errors
-
-        //     if (error.status === 429 || error.message?.includes('429') || error.message?.toLowerCase().includes('too many requests')) {
-        //       waitTime = Math.max(30000, waitTime); // At least 30 seconds for rate limit errors
-        //       log('info', `Rate limit (429) hit. Waiting ${waitTime/1000} seconds before retry ${retryCount + 1}/5...`);
-        //     } else {
-        //       log('info', `Waiting ${waitTime/1000} seconds before retry ${retryCount + 1}/5...`);
-        //     }
-
-        //     await new Promise(resolve => setTimeout(resolve, waitTime));
-        //     return await callOpenAI(prdContent, prdPath, numTasks, retryCount + 1, knowledgeBase);
-        //   } else {
-        //     console.error(chalk.red(userMessage));
-        //     if (CONFIG.debug) {
-        //       log('debug', 'Full error:', error);
-        //     }
-        //     throw new Error(userMessage);
-        //   }
+        log('error', `OpenAI 调用失败: ${error.message}`);
+        // 必须重新抛出，避免返回 undefined 导致后续写入 tasks.json 报错
+        throw error;
     }
 }
 

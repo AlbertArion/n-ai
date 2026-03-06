@@ -6,7 +6,7 @@ export const CONFIG = {
   TONGYI_TTS_URL: 'https://dashscope.aliyuncs.com/api/v1/services/aigc/text2audio/speech-sambert-hifigan',
   
   // 服务器配置
-  PORT: process.env.PORT || 3001,
+  PORT: process.env.PORT || 8081,
   HOST: process.env.HOST || 'localhost',
   
   // 微信配置
@@ -23,7 +23,7 @@ export const CONFIG = {
   MAX_FILE_SIZE: 50 * 1024 * 1024, // 50MB
   ALLOWED_AUDIO_TYPES: ['audio/wav', 'audio/mp3', 'audio/webm', 'audio/ogg'],
   
-  // 医疗语音增强配置
+  // 语音语义增强配置
   MEDICAL_DOMAIN: 'medical',
   DEFAULT_LANGUAGE: 'zh-CN',
   DEFAULT_CONFIDENCE: 0.8,

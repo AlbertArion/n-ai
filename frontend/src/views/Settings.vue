@@ -5,7 +5,7 @@
       <div class="header-content">
         <div class="logo">
           <el-icon class="logo-icon"><Setting /></el-icon>
-          <span class="logo-text">Niuma</span>
+          <span class="logo-text">N AI</span>
         </div>
         <el-menu
           mode="horizontal"
@@ -31,7 +31,7 @@
             系统设置
           </h1>
           <p class="page-description">
-            配置医疗语音增强系统的各项参数
+            配置语音语义增强系统的各项参数
           </p>
         </div>
 

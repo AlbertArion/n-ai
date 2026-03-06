@@ -146,7 +146,7 @@ export function useMedicalSpeechAPI() {
     }
   }
 
-  // 获取医疗语音增强统计
+  // 获取语音语义增强统计
   const getMedicalSpeechStats = async () => {
     loading.value = true
     error.value = null

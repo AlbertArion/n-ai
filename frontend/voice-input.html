@@ -297,7 +297,7 @@
             }
         }
 
-        /* 医疗语音增强样式 */
+        /* 语音语义增强样式 */
         .enhancement-stages {
             margin-top: 20px;
             padding: 15px;
@@ -449,9 +449,9 @@
 
         <div class="result" id="result" style="display: none;"></div>
 
-        <!-- 医疗语音增强处理阶段显示 -->
+        <!-- 语音语义增强处理阶段显示 -->
         <div class="enhancement-stages" id="enhancementStages" style="display: none;">
-            <h3>🤖 AI医疗语音增强处理</h3>
+            <h3>🤖 AI语音语义增强处理</h3>
             <div id="enhancementContent">
                 <!-- 增强处理阶段将在这里显示 -->
             </div>
@@ -786,9 +786,9 @@
                     const result = await response.json();
 
                     if (response.ok) {
-                        this.showResult('医疗语音内容已成功优化、分类并添加到PRD文档中', true);
+                        this.showResult('语音语义内容已成功优化、分类并添加到PRD文档中', true);
                         
-                        // 显示医疗语音增强处理过程
+                        // 显示语音语义增强处理过程
                         if (result.speechEnhancement) {
                             this.showEnhancementStages(result.speechEnhancement);
                         }

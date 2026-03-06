@@ -133,10 +133,10 @@
     },
     {
       "name": "niuma-preview",
-      "displayName": "牛马AI产品宣传页面",
-      "description": "现代化的AI助理产品宣传页面，展示牛马AI的核心功能和竞争优势，采用纯前端技术栈，提供响应式设计和现代化用户体验",
+      "displayName": "N AI产品宣传页面",
+      "description": "现代化的AI助理产品宣传页面，展示N AI的核心功能和竞争优势，采用纯前端技术栈，提供响应式设计和现代化用户体验",
       "keywords": [
-        "牛马AI", "AI助理", "夜间AI", "产品宣传", "宣传页面", "落地页",
+        "N AI", "AI助理", "夜间AI", "产品宣传", "宣传页面", "落地页",
         "语音驱动", "夜间自主工作", "全平台联动", "一体化设计", "极致的易用性",
         "颠覆性成本效益", "响应式设计", "现代化UI", "纯前端", "HTML5", "CSS3",
         "JavaScript", "Google Fonts", "Noto Sans SC", "Flexbox布局", "移动端适配",
@@ -156,6 +156,82 @@
       "techStack": ["HTML5", "CSS3", "JavaScript", "Google Fonts", "响应式设计"],
       "port": 8000,
       "localPath": "/Users/gaohaoran/workspace/geminicli/niuma-preview"
+    },
+    {
+      "name": "ai_erp_standard",
+      "displayName": "AI ERP企业资源规划系统",
+      "description": "基于人工智能的企业资源规划系统，集成了订单管理、预测分析、流程监管、销售分销、生产计划、质量管理、仓库管理等核心功能，采用现代化的技术栈构建",
+      "keywords": [
+        "ERP", "企业资源规划", "订单管理", "预测分析", "流程监管", "销售分销",
+        "生产计划", "质量管理", "仓库管理", "物料管理", "生产执行", "设备管理",
+        "成本控制", "内部订单", "成本中心", "利润中心", "财务模块", "会计核算",
+        "Drools规则引擎", "AI规则学习", "分级报警系统", "订单处理", "库存管理",
+        "销售订单", "采购订单", "生产订单", "物料清单", "BOM", "工艺路线",
+        "工作中心", "产能计划", "生产排程", "APS", "质量检验", "不合格品处理",
+        "入库管理", "出库管理", "盘点管理", "库存查询", "库存预警", "安全库存",
+        "销售预测", "需求预测", "销售分析", "客户管理", "价格管理", "报价管理",
+        "合同管理", "发票管理", "应收管理", "应付管理", "总账管理", "财务报表",
+        "成本核算", "成本分析", "预算管理", "资金管理", "资产管理", "固定资产",
+        "设备台账", "设备维护", "设备保养", "设备故障", "设备维修", "备件管理",
+        "生产任务", "生产报工", "生产进度", "生产统计", "工时统计", "完工入库",
+        "质量管理", "质量检验", "质量追溯", "不合格品", "质量分析", "质量统计",
+        "主数据", "物料主数据", "客户主数据", "供应商主数据", "BOM主数据", "工艺主数据",
+        "数据集成", "数据同步", "接口集成", "SAP集成", "金蝶集成", "用友集成",
+        "Spring Cloud", "FastAPI", "Vue3", "TypeScript", "MongoDB", "PostgreSQL",
+        "Redis", "Nacos", "Sentinel", "微服务", "分布式", "高可用", "高性能"
+      ],
+      "features": [
+        "订单管理",
+        "预测分析",
+        "流程监管",
+        "销售分销",
+        "生产计划",
+        "质量管理",
+        "仓库管理",
+        "物料管理",
+        "生产执行",
+        "设备管理",
+        "成本控制",
+        "财务模块",
+        "主数据管理",
+        "数据集成",
+        "规则引擎",
+        "AI智能分析"
+      ],
+      "techStack": ["Spring Cloud", "FastAPI", "Vue3", "TypeScript", "MongoDB", "PostgreSQL", "Redis", "Drools"],
+      "port": 5176,
+      "apiPort": 3127,
+      "localPath": "/Volumes/Extreme Pro/workspace/geminicli/ai_erp_standard/ai_erp_agent"
+    },
+    {
+      "name": "makerables",
+      "displayName": "CNC创客社区Web端",
+      "description": "连接创客与创作者的社区平台，基于Next.js的全栈Web应用，提供用户认证、内容发布、富文本编辑、3D预览、OpenAPI文档等能力",
+      "keywords": [
+        "CNC", "CNC社区", "创客社区", "创作者", "社区平台", "社区项目", "Maker", "Makerables",
+        "积分", "积分系统", "积分功能", "新功能", "前端", "前端页面", "前端开发",
+        "Next.js", "React", "Prisma", "Supabase", "PostgreSQL", "TypeScript",
+        "Ant Design", "Tailwind CSS", "Tiptap", "富文本编辑", "Three.js", "3D渲染",
+        "Auth0", "身份认证", "用户登录", "OpenAPI", "API文档", "Scalar",
+        "Framer Motion", "Lucide", "SWR", "Zustand", "React Hook Form", "Zod",
+        "云存储", "S3", "AWS", "腾讯云", "AI3D", "混元", "图片裁剪", "轮播",
+        "数据可视化", "Recharts", "虚拟列表", "Cron", "定时任务", "队列"
+      ],
+      "features": [
+        "创客社区",
+        "CNC社区",
+        "积分系统",
+        "用户认证与授权",
+        "内容发布与管理",
+        "富文本编辑器",
+        "3D模型预览",
+        "OpenAPI文档",
+        "数据可视化",
+        "云存储与媒体处理"
+      ],
+      "techStack": ["Next.js", "React", "TypeScript", "Prisma", "Supabase", "Ant Design", "Tailwind CSS", "Tiptap", "Three.js"],
+      "port": 3000,
+      "localPath": "/Users/albert/workspace/geminicli/makera/makerables"
     }
   ],
   "mappingRules": {

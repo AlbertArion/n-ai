@@ -3,7 +3,7 @@ import chalk from 'chalk';
 
 const main = async() => {
     try {
-        console.log(chalk.blue('🚀 Starting AI-Niuma Task Generator...'));
+        console.log(chalk.blue('🚀 Starting N AI Task Generator...'));
         
         const defaultPrdPath = 'new/prd.txt';
         const numTasks = null;

@@ -56,18 +56,16 @@ check_dependencies() {
 install_dependencies() {
     log "安装项目依赖..."
     
+    # 安装根目录依赖（后端等）
+    if [ ! -d "node_modules" ]; then
+        log "安装后端依赖..."
+        npm install
+    fi
+    
     # 安装前端依赖
     if [ ! -d "frontend/node_modules" ]; then
         log "安装前端依赖..."
         cd frontend
-        npm install
-        cd ..
-    fi
-    
-    # 安装后端依赖
-    if [ ! -d "server/node_modules" ]; then
-        log "安装后端依赖..."
-        cd server
         npm install
         cd ..
     fi
@@ -79,28 +77,26 @@ install_dependencies() {
 check_ports() {
     log "检查端口占用..."
     
-    if lsof -Pi :3000 -sTCP:LISTEN -t >/dev/null ; then
-        warn "端口 3000 已被占用，前端服务可能无法启动"
+    if lsof -Pi :8080 -sTCP:LISTEN -t >/dev/null ; then
+        warn "端口 8080 已被占用，前端服务可能无法启动"
     fi
     
-    if lsof -Pi :3001 -sTCP:LISTEN -t >/dev/null ; then
-        warn "端口 3001 已被占用，后端服务可能无法启动"
+    if lsof -Pi :8081 -sTCP:LISTEN -t >/dev/null ; then
+        warn "端口 8081 已被占用，后端服务可能无法启动"
     fi
 }
 
 # 启动后端服务
 start_backend() {
-    log "启动后端服务 (端口 3001)..."
-    cd server
-    nohup node voice-server.js > ../logs/backend.log 2>&1 &
+    log "启动后端服务 (端口 8081)..."
+    nohup node server/voice-server.js > logs/backend.log 2>&1 &
     BACKEND_PID=$!
-    cd ..
     
     # 等待后端启动
     sleep 3
     
     # 检查后端是否启动成功
-    if curl -s http://localhost:3001/api/health > /dev/null; then
+    if curl -s http://localhost:8081/api/health > /dev/null; then
         log "后端服务启动成功 (PID: $BACKEND_PID)"
     else
         error "后端服务启动失败"
@@ -110,7 +106,7 @@ start_backend() {
 
 # 启动前端服务
 start_frontend() {
-    log "启动前端服务 (端口 3000)..."
+    log "启动前端服务 (端口 8080)..."
     cd frontend
     nohup npm run dev > ../logs/frontend.log 2>&1 &
     FRONTEND_PID=$!
@@ -120,7 +116,7 @@ start_frontend() {
     sleep 5
     
     # 检查前端是否启动成功
-    if curl -s http://localhost:3000 > /dev/null; then
+    if curl -s http://localhost:8080 > /dev/null; then
         log "前端服务启动成功 (PID: $FRONTEND_PID)"
     else
         error "前端服务启动失败"
@@ -132,9 +128,9 @@ start_frontend() {
 show_status() {
     log "服务启动完成！"
     echo
-    echo "🌐 前端服务: http://localhost:3000"
-    echo "🔧 后端服务: http://localhost:3001"
-    echo "📊 健康检查: http://localhost:3001/api/health"
+    echo "🌐 前端服务: http://localhost:8080"
+    echo "🔧 后端服务: http://localhost:8081"
+    echo "📊 健康检查: http://localhost:8081/api/health"
     echo
     echo "📝 日志文件:"
     echo "  前端日志: logs/frontend.log"

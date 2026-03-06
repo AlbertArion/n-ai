@@ -30,6 +30,10 @@ export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath =
         // 调用 通义千问 生成任务
         const tasksData = await callOpenAI(prdContent, prdPath, numTasks, 0, knowledgeBase);
 
+        if (!tasksData || !Array.isArray(tasksData.tasks)) {
+            throw new Error('AI 未返回有效任务列表，请检查 API 密钥或重试');
+        }
+
         // 如果提供了知识库路径，保存到元数据中
         if (knowledgeBasePath) {
             tasksData.metadata = tasksData.metadata || {};
@@ -58,7 +62,7 @@ export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath =
     } catch (error) {
         log('error', `Failed to parse PRD: ${error.message}`);
         console.error(chalk.red(`Error: ${error.message}`));
-        process.exit(1);
+        throw error;
     }
 }
 

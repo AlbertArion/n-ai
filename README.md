@@ -1,13 +1,16 @@
-# Niuma 医疗语音增强系统
+# N AI 多领域AI语音增强系统
 
-基于AI的医疗语音识别增强系统，支持多领域医疗术语优化和智能项目分类。
+基于AI的多领域语音识别增强系统，支持医疗和ERP等多个领域的术语优化和智能项目分类。
 
 ## 🚀 功能特性
 
 ### 核心功能
 - **语音识别**: 支持实时语音转文字，自动优化识别结果
-- **医疗术语增强**: 基于医疗领域知识库，智能纠正和优化医疗术语
-- **智能分类**: 自动识别需求类型并分类到相应项目
+- **多领域术语增强**: 基于医疗和ERP等领域知识库，智能纠正和优化专业术语
+  - **医疗领域**: 支持医疗术语优化（血管介入、超声诊断、医疗管理等）
+  - **ERP领域**: 支持ERP术语优化（订单管理、销售分销、生产计划、质量管理等）
+- **智能领域检测**: 自动检测语音输入的领域（医疗或ERP），并使用相应的术语库进行优化
+- **智能分类**: 自动识别需求类型并分类到相应项目（包括医疗项目和ERP项目）
 - **PRD生成**: 自动生成产品需求文档
 - **实时反馈**: 提供处理进度和服务器日志的实时反馈
 
@@ -56,17 +59,16 @@ WECHAT_APP_SECRET=your_wechat_app_secret
 
 ### 4. 启动服务
 ```bash
-# 启动后端服务器（端口3001）
-cd server
-node voice-server.js
+# 启动后端服务器（端口8081）
+npm run voice
 
-# 启动前端开发服务器（端口3000）
+# 启动前端开发服务器（端口8080）
 cd frontend
 npm run dev
 ```
 
 ### 5. 访问应用
-打开浏览器访问：http://localhost:3000
+打开浏览器访问：http://localhost:8080
 
 ## 🎯 使用指南
 
@@ -100,12 +102,14 @@ niuma/
 │   └── package.json
 ├── server/                  # 后端Node.js服务
 │   ├── voice-server.js      # 主服务器文件
-│   ├── medical-speech-enhancer.js  # 医疗语音增强器
+│   ├── medical-speech-enhancer.js  # 语音语义增强器（保持向后兼容）
+│   ├── domain-speech-enhancer.js  # 多领域语音增强器（支持医疗和ERP）
 │   ├── prd-enhancer.js      # PRD文档增强器
 │   ├── project-classifier.js # 项目分类器
 │   └── wechat-tts.js        # 微信TTS集成
 ├── data/                    # 数据文件
-│   └── medical-terms.json   # 医疗术语库
+│   ├── medical-terms.json   # 医疗术语库
+│   └── erp-terms.json       # ERP术语库
 └── README.md
 ```
 
@@ -187,7 +191,7 @@ Content-Type: application/json
 
 3. **服务器连接失败**
    - 确认后端服务器正在运行
-   - 检查端口3001是否被占用
+   - 检查端口8081是否被占用
    - 查看服务器日志
 
 ### 调试模式

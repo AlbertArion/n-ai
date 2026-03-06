@@ -5,7 +5,7 @@
       <div class="header-content">
         <div class="logo">
           <el-icon class="logo-icon"><Clock /></el-icon>
-          <span class="logo-text">Niuma</span>
+          <span class="logo-text">N AI</span>
         </div>
         <el-menu
           mode="horizontal"
@@ -31,7 +31,7 @@
             处理历史记录
           </h1>
           <p class="page-description">
-            查看和管理医疗语音增强的处理历史
+            查看和管理语音语义增强的处理历史
           </p>
         </div>
 

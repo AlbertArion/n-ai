@@ -36,6 +36,7 @@ class ProjectClassifier {
             };
         }
 
+        this.loadMappingData(); // 每次用最新 mapping，确保含 makerables 等新项目
         const normalizedRequirement = requirement.toLowerCase();
         let bestMatch = {
             project: null,
@@ -195,10 +196,11 @@ class ProjectClassifier {
     }
 
     /**
-     * 获取所有项目信息
+     * 获取所有项目信息（每次从磁盘重新加载，保证包含最新项目如 makerables）
      * @returns {Array} 项目列表
      */
     getAllProjects() {
+        this.loadMappingData();
         return this.mappingData.projects.map(project => ({
             name: project.name,
             displayName: project.displayName,

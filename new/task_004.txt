@@ -1,0 +1,11 @@
+# Task ID: 4
+# Title: Implement user points redemption logic
+# Status: pending
+# Dependencies: 2 (pending)
+# Priority: high
+# Description: Develop the functionality to allow users to redeem points for rewards or services within the CNC community.
+# Details:
+Write functions to deduct points from the user's balance when they redeem rewards. Ensure sufficient points are available before processing the redemption.
+
+# Test Strategy:
+Simulate reward redemptions and verify that points are correctly deducted and insufficient balance cases are handled gracefully.

@@ -9,6 +9,7 @@ import fileUpload from 'express-fileupload';
 import ProjectClassifier from './project-classifier.js';
 import PRDEnhancer from './prd-enhancer.js';
 import MedicalSpeechEnhancer from './medical-speech-enhancer.js';
+import DomainSpeechEnhancer from './domain-speech-enhancer.js';
 import processDemoRoutes from './processDemoRoutes.js';
 import wechatTTS from './wechat-tts.js';
 import { CONFIG, validateConfig, getApiKey, isDevMode } from './config.js';
@@ -19,10 +20,11 @@ const __dirname = path.dirname(__filename);
 const app = express();
 const PORT = CONFIG.PORT;
 
-// 初始化项目分类器、PRD增强器和医疗语音增强器
+// 初始化项目分类器、PRD增强器和领域语音增强器
 const projectClassifier = new ProjectClassifier();
 const prdEnhancer = new PRDEnhancer();
-const medicalSpeechEnhancer = new MedicalSpeechEnhancer();
+const medicalSpeechEnhancer = new MedicalSpeechEnhancer(); // 保持向后兼容
+const domainSpeechEnhancer = new DomainSpeechEnhancer(); // 新的多领域增强器
 
 // 中间件 - 允许所有本地网络访问（开发环境）
 app.use(cors({
@@ -32,10 +34,10 @@ app.use(cors({
         
         // 允许的域名列表
         const allowedOrigins = [
-            'http://localhost:3000',
-            'http://127.0.0.1:3000',
-            'http://192.168.1.23:3000',
-            'http://192.168.1.23:3001'
+            'http://localhost:8080',
+            'http://127.0.0.1:8080',
+            'http://192.168.1.23:8080',
+            'http://192.168.1.23:8081'
         ];
         
         // 允许所有192.168.x.x的本地网络访问
@@ -116,7 +118,7 @@ app.post('/api/audio/transcribe', async (req, res) => {
             });
         }
 
-        // 使用医疗语音增强器进行进一步优化
+        // 使用领域语音增强器进行进一步优化（自动检测领域：医疗或ERP）
         const enhancedResult = await enhanceTranscriptionWithAI(transcriptionResult, options);
 
         res.json({
@@ -125,7 +127,8 @@ app.post('/api/audio/transcribe', async (req, res) => {
             confidence: enhancedResult.confidence || transcriptionResult.confidence,
             language: transcriptionResult.language || 'zh-CN',
             processingStages: enhancedResult.processingStages || [],
-            medicalTerms: enhancedResult.medicalTerms || [],
+            domainTerms: enhancedResult.domainTerms || enhancedResult.medicalTerms || [],
+            domain: enhancedResult.domain || 'medical',
             classification: enhancedResult.classification || null,
             originalText: transcriptionResult.transcription
         });
@@ -139,7 +142,7 @@ app.post('/api/audio/transcribe', async (req, res) => {
     }
 });
 
-// 使用AI增强语音转文字结果
+// 使用AI增强语音转文字结果（支持多领域：医疗和ERP）
 async function enhanceTranscriptionWithAI(transcriptionResult, options) {
     try {
         log('info', '开始使用AI增强语音转文字结果');
@@ -151,23 +154,23 @@ async function enhanceTranscriptionWithAI(transcriptionResult, options) {
         };
 
         const userContext = {
-            currentProject: options.currentProject || 'medical',
+            currentProject: options.currentProject || null,
             userPreferences: {
                 language: options.language || 'zh-CN',
-                domain: options.domain || 'medical'
+                domain: options.domain || null // 如果未指定，将自动检测
             }
         };
 
-        // 使用医疗语音增强器
-        const enhancedResult = await medicalSpeechEnhancer.enhanceSpeechRecognition({
+        // 使用多领域语音增强器（自动检测领域或使用指定领域）
+        const enhancedResult = await domainSpeechEnhancer.enhanceSpeechRecognition({
             rawText: transcriptionResult.transcription,
             audioContext,
             userContext,
-            domain: options.domain || 'medical'
+            domain: options.domain || null // 如果未指定，将自动检测
         });
 
         if (enhancedResult.success) {
-            log('info', `AI增强完成，原始文本: ${transcriptionResult.transcription.substring(0, 30)}...`);
+            log('info', `AI增强完成 [领域: ${enhancedResult.domain || 'auto'}], 原始文本: ${transcriptionResult.transcription.substring(0, 30)}...`);
             log('info', `增强后文本: ${enhancedResult.enhancedText.substring(0, 30)}...`);
             return enhancedResult;
         } else {
@@ -175,6 +178,7 @@ async function enhanceTranscriptionWithAI(transcriptionResult, options) {
             return {
                 enhancedText: transcriptionResult.transcription,
                 confidence: transcriptionResult.confidence,
+                domain: options.domain || 'medical',
                 processingStages: [
                     { stage: 'original', text: transcriptionResult.transcription }
                 ]
@@ -186,6 +190,7 @@ async function enhanceTranscriptionWithAI(transcriptionResult, options) {
         return {
             enhancedText: transcriptionResult.transcription,
             confidence: transcriptionResult.confidence,
+            domain: options.domain || 'medical',
             processingStages: [
                 { stage: 'original', text: transcriptionResult.transcription }
             ]
@@ -292,10 +297,10 @@ app.get('/api/audio/voices', (req, res) => {
     }
 });
 
-// 语音转文字API - 医疗增强版（支持大模型优化和智能分类）
+// 语音转文字API - 多领域增强版（支持医疗和ERP领域，自动检测领域并优化识别结果和智能分类）
 app.post('/api/voice-to-prd', async (req, res) => {
     try {
-        const { text, audioContext, userContext } = req.body;
+        const { text, audioContext, userContext, domain } = req.body;
         
         if (!text || typeof text !== 'string') {
             return res.status(400).json({
@@ -306,12 +311,12 @@ app.post('/api/voice-to-prd', async (req, res) => {
 
         log('info', `收到语音转文字内容: ${text.substring(0, 100)}...`);
 
-        // 阶段1: 使用医疗语音增强器优化识别结果
-        const speechEnhancement = await medicalSpeechEnhancer.enhanceSpeechRecognition({
+        // 阶段1: 使用多领域语音增强器优化识别结果（自动检测领域或使用指定领域）
+        const speechEnhancement = await domainSpeechEnhancer.enhanceSpeechRecognition({
             rawText: text,
             audioContext: audioContext,
             userContext: userContext,
-            domain: 'medical'
+            domain: domain || null // 如果未指定，将自动检测
         });
 
         if (!speechEnhancement.success) {
@@ -331,19 +336,29 @@ app.post('/api/voice-to-prd', async (req, res) => {
             });
         }
 
-        log('info', `医疗语音识别增强完成，置信度: ${speechEnhancement.confidence}`);
+        const detectedDomain = speechEnhancement.domain || 'general';
+        const domainLabels = { medical: '医疗', erp: 'ERP企业资源规划', general: '' };
+        const domainName = domainLabels[detectedDomain] || '';
+        const hasMatchedProject = enhancementResult.classification?.matchedProject;
+        // 无匹配项目或非医疗/ERP 时使用通用文案，避免误显示「医疗」
+        const message = hasMatchedProject && domainName
+            ? `${domainName}语音语义内容已成功优化、分类并添加到PRD文档`
+            : '语音语义内容已成功优化、分类并添加到PRD文档';
+
+        log('info', `语音识别增强完成 [领域: ${detectedDomain}], 置信度: ${speechEnhancement.confidence}`);
         log('info', `需求已成功分类并添加到PRD文件`);
         log('info', `匹配项目: ${enhancementResult.classification.matchedProject?.displayName || '无匹配'}`);
         log('info', `匹配度: ${(enhancementResult.classification.confidence * 100).toFixed(1)}%`);
 
         res.json({
             success: true,
-            message: '医疗语音内容已成功优化、分类并添加到PRD文档',
+            message,
             speechEnhancement: {
                 originalText: speechEnhancement.originalText,
                 enhancedText: speechEnhancement.enhancedText,
                 confidence: speechEnhancement.confidence,
-                medicalTerms: speechEnhancement.medicalTerms,
+                domain: detectedDomain,
+                domainTerms: speechEnhancement.domainTerms || speechEnhancement.medicalTerms || [],
                 processingStages: speechEnhancement.processingStages
             },
             classification: {
@@ -359,7 +374,7 @@ app.post('/api/voice-to-prd', async (req, res) => {
         });
 
     } catch (error) {
-        log('error', `处理医疗语音转文字请求时出错: ${error.message}`);
+        log('error', `处理语音转文字请求时出错: ${error.message}`);
         res.status(500).json({
             success: false,
             error: '服务器内部错误，请稍后重试'
@@ -509,7 +524,30 @@ app.delete('/api/prd', (req, res) => {
     }
 });
 
-// 医疗语音增强统计API
+// 领域语音增强统计API（支持医疗和ERP）
+app.get('/api/domain-speech/stats', (req, res) => {
+    try {
+        const stats = {
+            domainTerms: domainSpeechEnhancer.getAllDomainTermsStats(),
+            processingHistory: domainSpeechEnhancer.getProcessingHistory().length,
+            currentContext: domainSpeechEnhancer.currentContext
+        };
+
+        res.json({
+            success: true,
+            stats: stats
+        });
+
+    } catch (error) {
+        log('error', `获取领域语音统计时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '获取统计信息失败'
+        });
+    }
+});
+
+// 语音语义增强统计API（保持向后兼容）
 app.get('/api/medical-speech/stats', (req, res) => {
     try {
         const stats = {
@@ -524,7 +562,7 @@ app.get('/api/medical-speech/stats', (req, res) => {
         });
 
     } catch (error) {
-        log('error', `获取医疗语音统计时出错: ${error.message}`);
+        log('error', `获取语音语义统计时出错: ${error.message}`);
         res.status(500).json({
             success: false,
             error: '获取统计信息失败'
@@ -532,7 +570,26 @@ app.get('/api/medical-speech/stats', (req, res) => {
     }
 });
 
-// 医疗语音增强历史API
+// 领域语音增强历史API（支持医疗和ERP）
+app.get('/api/domain-speech/history', (req, res) => {
+    try {
+        const history = domainSpeechEnhancer.getProcessingHistory();
+
+        res.json({
+            success: true,
+            history: history
+        });
+
+    } catch (error) {
+        log('error', `获取领域语音历史时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '获取历史记录失败'
+        });
+    }
+});
+
+// 语音语义增强历史API（保持向后兼容）
 app.get('/api/medical-speech/history', (req, res) => {
     try {
         const history = medicalSpeechEnhancer.getProcessingHistory();
@@ -543,7 +600,7 @@ app.get('/api/medical-speech/history', (req, res) => {
         });
 
     } catch (error) {
-        log('error', `获取医疗语音历史时出错: ${error.message}`);
+        log('error', `获取语音语义历史时出错: ${error.message}`);
         res.status(500).json({
             success: false,
             error: '获取历史记录失败'
@@ -551,7 +608,36 @@ app.get('/api/medical-speech/history', (req, res) => {
     }
 });
 
-// 设置医疗语音上下文API
+// 设置领域语音上下文API（支持医疗和ERP）
+app.post('/api/domain-speech/context', (req, res) => {
+    try {
+        const { context } = req.body;
+        
+        if (!context) {
+            return res.status(400).json({
+                success: false,
+                error: '请提供上下文信息'
+            });
+        }
+
+        domainSpeechEnhancer.setCurrentContext(context);
+
+        res.json({
+            success: true,
+            message: '上下文设置成功',
+            context: context
+        });
+
+    } catch (error) {
+        log('error', `设置领域语音上下文时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '设置上下文失败'
+        });
+    }
+});
+
+// 设置语音语义上下文API（保持向后兼容）
 app.post('/api/medical-speech/context', (req, res) => {
     try {
         const { context } = req.body;
@@ -572,7 +658,7 @@ app.post('/api/medical-speech/context', (req, res) => {
         });
 
     } catch (error) {
-        log('error', `设置医疗语音上下文时出错: ${error.message}`);
+        log('error', `设置语音语义上下文时出错: ${error.message}`);
         res.status(500).json({
             success: false,
             error: '设置上下文失败'
@@ -822,7 +908,7 @@ async function ttsWithTongyi(text, options) {
 app.listen(PORT, () => {
     log('info', `🚀 语音服务器已启动，端口: ${PORT}`);
     log('info', `🔗 访问地址: http://${CONFIG.HOST}:${PORT}`);
-    log('info', `📱 前端页面: http://localhost:3000`);
+    log('info', `📱 前端页面: http://localhost:8080`);
     
     // 验证配置
     validateConfig();

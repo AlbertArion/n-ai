@@ -1,0 +1,11 @@
+# Task ID: 3
+# Title: Implement user points accumulation logic
+# Status: pending
+# Dependencies: 2 (pending)
+# Priority: high
+# Description: Develop the functionality to allow users to earn points based on specific actions within the CNC community.
+# Details:
+Write functions to handle point accumulation triggered by actions like posting content, commenting, or participating in events. Update the user's points balance accordingly.
+
+# Test Strategy:
+Simulate various user actions and verify that points are correctly added to the user's balance.

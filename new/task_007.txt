@@ -1,0 +1,11 @@
+# Task ID: 7
+# Title: Implement admin dashboard for points system oversight
+# Status: pending
+# Dependencies: 5 (pending)
+# Priority: medium
+# Description: Build an admin dashboard to monitor and manage user points, transactions, and system performance.
+# Details:
+Develop features like viewing all user balances, exporting transaction logs, and adjusting points manually if necessary.
+
+# Test Strategy:
+Test the dashboard by performing admin actions and validating that changes are accurately reflected in the system.

@@ -8,6 +8,9 @@ dist
 .DS_Store
 .nyc_output
 config.local.js
+.env
+.env.local
+.env.*.local
 .umi
 .umi-production
 .idea/

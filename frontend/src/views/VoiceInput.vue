@@ -33,7 +33,7 @@
       <div class="chat-header">
         <div class="header-left">
           <h1 class="chat-title">
-            🤖 Niuma AI 助手
+            🤖 N AI 助手
           </h1>
           <p class="chat-subtitle">与AI助手进行语音对话，自动生成PRD文档</p>
         </div>
@@ -48,7 +48,7 @@
       <div class="chat-messages" ref="chatMessagesRef">
         <div v-if="messages.length === 0" class="welcome-message">
           <div class="welcome-content">
-            <h2>👋 欢迎使用 Niuma AI 助手</h2>
+            <h2>👋 欢迎使用 N AI 助手</h2>
             <p>点击下方录音按钮开始与AI对话，您的语音将自动转换为文字并发送给AI处理</p>
             <div class="welcome-features">
               <div class="feature-item">
@@ -79,7 +79,7 @@
           </div>
           <div class="message-content">
             <div class="message-header">
-              <span class="message-sender">{{ message.type === 'user' ? '您' : 'Niuma AI' }}</span>
+              <span class="message-sender">{{ message.type === 'user' ? '您' : 'N AI' }}</span>
               <span class="message-time">{{ formatChatTime(message.timestamp) }}</span>
             </div>
             <div class="message-text">
@@ -655,7 +655,7 @@ const sendToAI = async (userMessage) => {
         timestamp: new Date()
       })
 
-      ElMessage.success('医疗语音内容已成功优化、分类并添加到PRD文档')
+      ElMessage.success('语音内容已成功优化、分类并添加到PRD文档')
     } else {
       aiMessage.text = response.error || '处理失败'
       aiMessage.progress = {

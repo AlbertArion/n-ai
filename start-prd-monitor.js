@@ -1,3 +1,5 @@
+#!/usr/bin/env node
+import 'dotenv/config'; // 最先加载 .env，供后续 config/API 使用
 import PRDMonitorService from './server/prd-monitor-service.js';
 import { log } from './server/utils.js';
 

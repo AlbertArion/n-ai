@@ -1,7 +1,7 @@
 {
   "name": "niuma-frontend",
   "version": "1.0.0",
-  "description": "Niuma医疗语音增强前端应用",
+  "description": "N AI 语音语义增强前端应用",
   "type": "module",
   "scripts": {
     "dev": "vite",

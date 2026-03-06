@@ -1,0 +1,11 @@
+# Task ID: 1
+# Title: Create project directory for CNC community points system
+# Status: pending
+# Dependencies: None
+# Priority: high
+# Description: Set up the initial project structure to organize all files and directories required for the new points system feature.
+# Details:
+Create a root directory named 'cnc-points-system' and subdirectories such as 'src', 'tests', and 'docs'. Ensure proper naming conventions are followed.
+
+# Test Strategy:
+Verify that all directories exist and are correctly named. Ensure no unnecessary files or folders are present.
