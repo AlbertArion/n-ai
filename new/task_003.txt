@@ -1,11 +1,11 @@
 # Task ID: 3
-# Title: Implement competition entry button
+# Title: Implement basic page routing
 # Status: pending
-# Dependencies: 2 (pending)
+# Dependencies: 1 (pending)
 # Priority: high
-# Description: Add a button in the points section of the homepage to access the competition module.
+# Description: Set up routing for key pages such as Home, Community, and Profile.
 # Details:
-Develop a React component for the button and integrate it into the homepage layout.
+Use Next.js dynamic routing to create pages for Home, Community, and Profile. Ensure navigation between pages works smoothly.
 
 # Test Strategy:
-Test the button's functionality by ensuring it redirects to the correct page.
+Navigate through each page and verify that the correct content is displayed without errors.

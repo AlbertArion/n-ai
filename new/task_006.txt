@@ -1,11 +1,11 @@
 # Task ID: 6
-# Title: Implement leaderboard functionality
+# Title: Implement rich text editor placeholder
 # Status: pending
-# Dependencies: 5 (pending)
+# Dependencies: 3 (pending)
 # Priority: medium
-# Description: Add a ranking system to display user standings in the competition.
+# Description: Add a placeholder for a rich text editor to demonstrate post creation functionality.
 # Details:
-Sort competition data by scores and display the top users in a leaderboard format.
+Integrate Tiptap or a similar library as a placeholder for future rich text editing capabilities. Display a simple input field for now.
 
 # Test Strategy:
-Test the leaderboard by simulating various user scores and rankings.
+Ensure the placeholder renders correctly and can accept user input.

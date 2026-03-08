@@ -1,11 +1,11 @@
 # Task ID: 5
-# Title: Integrate competition data with frontend
+# Title: Add mock data for demo purposes
 # Status: pending
-# Dependencies: 3 (pending), 4 (pending)
-# Priority: high
-# Description: Connect the frontend to the backend API to display competition data.
+# Dependencies: 4 (pending)
+# Priority: medium
+# Description: Integrate mock data to simulate content on the homepage and other pages.
 # Details:
-Fetch competition data from the API and render it dynamically in the UI using React.
+Use JSON files or hardcoded data to populate the homepage with sample posts and community highlights. Ensure data is displayed dynamically.
 
 # Test Strategy:
-Verify that the frontend correctly displays data fetched from the backend.
+Verify that mock data renders correctly and updates dynamically when modified.

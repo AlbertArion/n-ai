@@ -30,6 +30,9 @@ export const CONFIG = {
   
   // 项目分类配置
   CLASSIFICATION_THRESHOLD: 0.6,
+
+  // 未匹配项目时，新建项目根目录（在此目录下创建新项目文件夹）
+  NEW_PROJECT_BASE_PATH: process.env.NEW_PROJECT_BASE_PATH || '/Users/albert/workspace/geminicli',
   
   // 缓存配置
   CACHE_TTL: 3600, // 1小时

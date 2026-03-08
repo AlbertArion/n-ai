@@ -93,9 +93,15 @@ app.post('/api/audio/transcribe', async (req, res) => {
         }
 
         const audioFile = req.files.audio;
-        const options = req.body.options ? JSON.parse(req.body.options) : {};
+        const options = req.body.options ? JSON.parse(req.body.options || '{}') : {};
         
-        log('info', `收到音频转文字请求，文件大小: ${audioFile.size} bytes`);
+        // 根据上传文件名推断格式（移动端 MediaRecorder 可能为 webm/mp4）
+        const fn = options.audioFilename || audioFile.name || 'recording.wav';
+        const ext = fn.split('.').pop()?.toLowerCase() || 'wav';
+        const formatMap = { wav: 'wav', mp3: 'mp3', webm: 'opus', mp4: 'mp4', opus: 'opus', aac: 'aac', amr: 'amr' };
+        options.audioFormat = formatMap[ext] || 'wav';
+        
+        log('info', `收到音频转文字请求，文件大小: ${audioFile.size} bytes，格式: ${options.audioFormat}`);
 
         // 检测环境，选择不同的TTS服务
         const userAgent = req.headers['user-agent'] || '';
@@ -326,8 +332,8 @@ app.post('/api/voice-to-prd', async (req, res) => {
             });
         }
 
-        // 阶段2: 使用PRD增强器处理优化后的需求
-        const enhancementResult = prdEnhancer.enhanceRequirement(speechEnhancement.enhancedText);
+        // 阶段2: 使用PRD增强器处理优化后的需求（含大模型语义分类）
+        const enhancementResult = await prdEnhancer.enhanceRequirement(speechEnhancement.enhancedText);
 
         if (!enhancementResult.success) {
             return res.status(500).json({
@@ -403,8 +409,37 @@ app.get('/api/prd', (req, res) => {
     }
 });
 
-// 项目分类API
-app.post('/api/classify-requirement', (req, res) => {
+// 获取任务文件 API（tasks.json 内容）
+app.get('/api/tasks', (req, res) => {
+    try {
+        const tasksPath = path.join(__dirname, '..', 'new', 'tasks.json');
+        if (!fs.existsSync(tasksPath)) {
+            return res.json({
+                success: true,
+                tasks: [],
+                metadata: null,
+                path: tasksPath
+            });
+        }
+        const content = fs.readFileSync(tasksPath, 'utf8');
+        const data = JSON.parse(content);
+        res.json({
+            success: true,
+            tasks: data.tasks || [],
+            metadata: data.metadata || null,
+            path: tasksPath
+        });
+    } catch (error) {
+        log('error', `获取任务文件时出错: ${error.message}`);
+        res.status(500).json({
+            success: false,
+            error: '获取任务文件失败'
+        });
+    }
+});
+
+// 项目分类API（规则 + 大模型语义）
+app.post('/api/classify-requirement', async (req, res) => {
     try {
         const { requirement } = req.body;
         
@@ -415,7 +450,7 @@ app.post('/api/classify-requirement', (req, res) => {
             });
         }
 
-        const classification = projectClassifier.classifyRequirement(requirement);
+        const classification = await projectClassifier.classifyRequirement(requirement);
         
         res.json({
             success: true,
@@ -743,12 +778,13 @@ async function transcribeWithTongyi(audioFile, options) {
         const audioBuffer = audioFile.data;
         const base64Audio = audioBuffer.toString('base64');
         
-        // 准备请求数据
+        // 准备请求数据（支持 wav/mp3/opus 等，webm 用 opus）
+        const format = options.audioFormat || 'wav';
         const requestData = {
             model: 'speech-translation-v1',
             input: {
                 audio: base64Audio,
-                format: 'wav',
+                format: format,
                 sample_rate: 16000
             },
             parameters: {

@@ -15,12 +15,12 @@ class PRDEnhancer {
     /**
      * 增强需求内容，在需求前插入项目信息
      * @param {string} requirement - 原始需求内容
-     * @returns {Object} 增强结果
+     * @returns {Promise<Object>} 增强结果
      */
-    enhanceRequirement(requirement) {
+    async enhanceRequirement(requirement) {
         try {
-            // 1. 分类需求
-            const classification = this.classifier.classifyRequirement(requirement);
+            // 1. 分类需求（规则 + 大模型语义）
+            const classification = await this.classifier.classifyRequirement(requirement);
             
             // 2. 生成增强内容
             const enhancedContent = this.generateEnhancedContent(requirement, classification);

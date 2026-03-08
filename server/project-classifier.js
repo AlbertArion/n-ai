@@ -1,6 +1,9 @@
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import OpenAI from 'openai';
+import { log } from './utils.js';
+import { getApiKey } from './config.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -9,6 +12,10 @@ class ProjectClassifier {
     constructor() {
         this.mappingData = null;
         this.loadMappingData();
+        this.openai = new OpenAI({
+            apiKey: getApiKey(),
+            baseURL: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+        });
     }
 
     loadMappingData() {
@@ -23,11 +30,11 @@ class ProjectClassifier {
     }
 
     /**
-     * 根据需求内容匹配最合适的项目
+     * 根据需求内容匹配最合适的项目（规则 + 大模型语义理解）
      * @param {string} requirement - 需求内容
-     * @returns {Object} 匹配结果
+     * @returns {Promise<Object>} 匹配结果
      */
-    classifyRequirement(requirement) {
+    async classifyRequirement(requirement) {
         if (!requirement || typeof requirement !== 'string') {
             return {
                 matchedProject: null,
@@ -39,7 +46,20 @@ class ProjectClassifier {
         this.loadMappingData(); // 每次用最新 mapping，确保含 makerables 等新项目
         const normalizedRequirement = requirement.toLowerCase();
 
-        // 语义解析：CNC/创客社区直接命中 makerables，避免老师找不到
+        // 0. 新建项目意图预检（优先于规则匹配，避免「新建宠物社区」误中 CNC 等）
+        const newProjectPhrases = [
+            '新建一个项目', '新建项目', '创建一个新项目', '创建一个项目',
+            '新建一个', '做一个新的', '从零开始做', '从零开始建', '新开一个项目'
+        ];
+        if (newProjectPhrases.some(phrase => normalizedRequirement.includes(phrase))) {
+            return {
+                matchedProject: null,
+                confidence: 0.95,
+                reason: '需求明确表示新建项目，不匹配已有项目'
+            };
+        }
+
+        // 1. 规则匹配：CNC/创客社区直接命中
         const cncTriggerPhrases = ['cnc', 'cnc社区', '创客社区', 'makerables', 'makerable', 'makera'];
         const isCNCRequirement = cncTriggerPhrases.some(phrase => normalizedRequirement.includes(phrase));
         if (isCNCRequirement) {
@@ -53,6 +73,7 @@ class ProjectClassifier {
             }
         }
 
+        // 2. 规则匹配：关键词/功能/技术栈
         let bestMatch = {
             project: null,
             score: 0,
@@ -61,7 +82,6 @@ class ProjectClassifier {
 
         for (const project of this.mappingData.projects) {
             const score = this.calculateMatchScore(project, normalizedRequirement);
-            
             if (score > bestMatch.score) {
                 bestMatch = {
                     project: project,
@@ -71,10 +91,92 @@ class ProjectClassifier {
             }
         }
 
+        const ruleThreshold = 0.5;
+        if (bestMatch.score >= ruleThreshold) {
+            return {
+                matchedProject: bestMatch.project,
+                confidence: bestMatch.score,
+                reason: bestMatch.reason
+            };
+        }
+
+        // 3. 规则置信度不足时，使用大模型语义理解（与语音增强同模型 qwen-turbo）
+        try {
+            const llmResult = await this.classifyWithLLM(requirement);
+            if (llmResult) return llmResult;
+        } catch (err) {
+            log('warn', `大模型项目分类失败，使用规则结果: ${err.message}`);
+        }
+
         return {
             matchedProject: bestMatch.project,
             confidence: bestMatch.score,
             reason: bestMatch.reason
+        };
+    }
+
+    /**
+     * 使用大模型进行语义理解的项目分类
+     * @param {string} requirement - 需求内容
+     * @returns {Promise<Object|null>} 匹配结果，失败返回 null
+     */
+    async classifyWithLLM(requirement) {
+        const projects = this.mappingData.projects.map(p => ({
+            name: p.name,
+            displayName: p.displayName,
+            description: p.description
+        }));
+
+        const prompt = `你是一个需求与项目匹配助手。根据用户的需求描述，判断其属于以下哪个已有项目，还是「新建项目」类需求。
+
+可用项目列表：
+${projects.map(p => `- ${p.name}（${p.displayName}）：${p.description}`).join('\n')}
+
+用户需求：「${requirement}」
+
+请用 JSON 格式回答，且仅返回 JSON，不要其他内容：
+{
+  "projectName": "项目 name 字段，若为新建项目/不匹配任何已有项目则填 null",
+  "confidence": 0.0-1.0 的置信度,
+  "reason": "匹配原因，若为新建项目请说明"
+}
+
+规则：
+1. 若需求明确表示「新建项目」「创建一个新项目」「新建一个项目」等，projectName 必须为 null
+2. 若需求描述的是对某个已有项目的功能需求（如「在CNC社区添加竞赛」「给ERP加订单管理」），则选择对应项目
+3. 口语化、模糊表述需结合语义理解`;
+
+        const response = await this.openai.chat.completions.create({
+            model: 'qwen-turbo',
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 300,
+            temperature: 0.1
+        });
+
+        const text = response.choices[0]?.message?.content?.trim();
+        if (!text) return null;
+
+        const jsonMatch = text.replace(/```json?\s*|\s*```/g, '').match(/\{[\s\S]*\}/);
+        if (!jsonMatch) return null;
+
+        let parsed;
+        try {
+            parsed = JSON.parse(jsonMatch[0]);
+        } catch (_) {
+            return null;
+        }
+        const projectName = parsed.projectName === null || parsed.projectName === 'null' ? null : parsed.projectName;
+        const confidence = Math.min(1, Math.max(0, parseFloat(parsed.confidence) || 0));
+        const reason = String(parsed.reason || '').trim() || '大模型语义匹配';
+
+        const project = projectName
+            ? this.mappingData.projects.find(p => p.name === projectName)
+            : null;
+
+        return {
+            matchedProject: project || null,
+            confidence,
+            reason: reason || (project ? `语义匹配到 ${project.displayName}` : '需求为新建项目或与已有项目无关')
         };
     }
 

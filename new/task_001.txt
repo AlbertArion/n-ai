@@ -1,11 +1,11 @@
 # Task ID: 1
-# Title: Set up project environment
+# Title: Set up project directory structure
 # Status: pending
 # Dependencies: None
 # Priority: high
-# Description: Prepare the development environment for the CNC Maker Community Web application.
+# Description: Create the initial folder structure for the pet community frontend project.
 # Details:
-Ensure Node.js, Next.js, and other dependencies are installed. Clone the repository and configure environment variables.
+Initialize a new Next.js project using `create-next-app`. Organize folders for components, pages, styles, and assets. Ensure TypeScript is enabled.
 
 # Test Strategy:
-Verify that the project runs locally without errors using `npm run dev`.
+Verify that the project builds successfully and the folder structure matches the planned design.

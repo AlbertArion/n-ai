@@ -1,11 +1,11 @@
 # Task ID: 2
-# Title: Design UI for competition module
+# Title: Configure Tailwind CSS for styling
 # Status: pending
 # Dependencies: 1 (pending)
 # Priority: high
-# Description: Create a user-friendly interface for the new competition module.
+# Description: Set up Tailwind CSS to handle styling for the pet community frontend.
 # Details:
-Use Ant Design and Tailwind CSS to design a button and layout for the competition module on the homepage.
+Install Tailwind CSS and configure it in the project. Add necessary plugins and set up a global CSS file for consistent styling.
 
 # Test Strategy:
-Validate the design with stakeholders and ensure it matches the wireframes.
+Check that Tailwind classes are applied correctly and styles render as expected in the browser.

@@ -1,4 +1,5 @@
 import express from 'express';
+import cors from 'cors';
 import { WebSocketServer } from 'ws';
 import fs from 'fs';
 import path from 'path';
@@ -31,6 +32,7 @@ class PRDMonitorService {
     }
 
     setupExpress() {
+        this.app.use(cors({ origin: true }));
         this.app.use(express.json());
         this.app.use(express.static(path.join(__dirname, '..')));
 
@@ -52,6 +54,27 @@ class PRDMonitorService {
             } catch (error) {
                 log('error', `获取PRD内容失败: ${error.message}`);
                 res.status(500).json({ success: false, error: error.message });
+            }
+        });
+
+        // 获取任务文件（tasks.json）- 供前端 PRD 与任务 tab 使用
+        this.app.get('/api/tasks', (req, res) => {
+            try {
+                const tasksPath = path.join(__dirname, '..', 'new', 'tasks.json');
+                if (!fs.existsSync(tasksPath)) {
+                    return res.json({ success: true, tasks: [], metadata: null, path: tasksPath });
+                }
+                const content = fs.readFileSync(tasksPath, 'utf8');
+                const data = JSON.parse(content);
+                res.json({
+                    success: true,
+                    tasks: data.tasks || [],
+                    metadata: data.metadata || null,
+                    path: tasksPath
+                });
+            } catch (error) {
+                log('error', `获取任务文件失败: ${error.message}`);
+                res.status(500).json({ success: false, error: '获取任务文件失败' });
             }
         });
 
@@ -290,42 +313,60 @@ class PRDMonitorService {
             const analysis = await this.analyzePRDContent(latestContent);
             this.broadcastProgress('analyze_prd', 'completed', `分析完成: ${analysis.type === 'new_module' ? '新增模块' : analysis.type === 'iteration' ? '迭代优化' : '需求分析'}`);
 
-            // 2. 项目分类
+            // 2. 项目分类（规则 + 大模型语义）
             this.broadcastProgress('classify_project', 'running', '正在匹配目标项目...');
-            const classification = this.projectClassifier.classifyRequirement(latestContent);
+            const classification = await this.projectClassifier.classifyRequirement(latestContent);
             const projectName = classification.matchedProject?.displayName || '未匹配';
             const confidence = (classification.confidence * 100).toFixed(1);
             this.broadcastProgress('classify_project', 'completed', `匹配项目: ${projectName} (${confidence}%)`);
 
-            // 未匹配到项目时，结束流程并返回结果，不执行后续编码
+            // 未匹配到项目时，在配置的根目录下新建项目目录，作为新项目根目录继续流程
             if (!classification.matchedProject) {
-                log('info', '未找到匹配项目，停止后续编码流程');
-                this.broadcastProgress('done', 'completed', `未匹配到项目 (${confidence}%)，已结束`);
-                this.broadcastToClients({
-                    type: 'processing_complete',
-                    result: {
-                        success: true,
-                        analysis,
-                        classification,
-                        noMatch: true,
-                        message: '未找到匹配项目，请检查需求描述或联系开发团队确认项目归属',
-                        timestamp: new Date().toISOString()
+                log('info', '未找到匹配项目，将在根目录下创建新项目并继续流程');
+                const basePath = CONFIG.NEW_PROJECT_BASE_PATH;
+                const projectSlug = this.generateNewProjectSlug(latestContent);
+                const projectDir = path.join(basePath, projectSlug);
+                if (!fs.existsSync(projectDir)) {
+                    fs.mkdirSync(projectDir, { recursive: true });
+                    log('info', `已创建新项目目录: ${projectDir}`);
+                }
+                const displayName = this.extractProjectDisplayName(latestContent);
+                classification = {
+                    ...classification,
+                    matchedProject: {
+                        name: projectSlug,
+                        displayName: displayName || projectSlug,
+                        description: latestContent.slice(0, 200) + (latestContent.length > 200 ? '...' : ''),
+                        techStack: ['Node.js', 'TypeScript', 'Vue3'],
+                        localPath: projectDir,
+                        port: 3010,
+                        isNewProject: true
                     }
-                });
-                log('info', 'PRD处理完成（未匹配项目，已提前结束）');
-                return {
-                    success: true,
-                    analysis,
-                    classification,
-                    noMatch: true,
-                    message: '未找到匹配项目，已结束'
                 };
+                this.broadcastProgress('classify_project', 'completed', `已创建新项目: ${displayName || projectSlug} (${projectDir})`);
             }
 
             // 3. 生成任务（只基于最新需求）
             this.broadcastProgress('generate_tasks', 'running', '正在拆解需求为开发任务...');
-            const taskResult = await this.generateTasks(latestContent, analysis, classification);
+            let taskResult = await this.generateTasks(latestContent, analysis, classification);
+            // 新项目时补全任务元数据中的项目信息
+            if (classification.matchedProject?.isNewProject && taskResult.metadata) {
+                taskResult = {
+                    ...taskResult,
+                    metadata: {
+                        ...taskResult.metadata,
+                        projectName: classification.matchedProject.displayName
+                    }
+                };
+                const tasksPath = path.join(__dirname, '..', 'new', 'tasks.json');
+                fs.writeFileSync(tasksPath, JSON.stringify({ tasks: taskResult.tasks, metadata: taskResult.metadata }, null, 2), 'utf8');
+            }
             this.broadcastProgress('generate_tasks', 'completed', `已生成 ${taskResult.tasks?.length || 0} 个任务`);
+            this.broadcastToClients({
+                type: 'workflow_tasks_ready',
+                tasks: taskResult.tasks || [],
+                timestamp: new Date().toISOString()
+            });
 
             // 4. AI编码 - 设置进度回调
             this.broadcastProgress('ai_coding', 'running', '正在调用AI生成代码...');
@@ -342,7 +383,21 @@ class PRDMonitorService {
             this.aiCoder.onProgress = null;
             this.broadcastProgress('ai_coding', 'completed', 'AI代码生成完成');
 
-            // 5. 自动启动开发服务器
+            // 5. 持久化当前项目（刷新/重启后可从缓存恢复）
+            const mp = classification.matchedProject;
+            if (mp?.localPath) {
+                const cachePath = path.join(__dirname, '..', 'new', 'current-project.json');
+                const cacheDir = path.dirname(cachePath);
+                if (!fs.existsSync(cacheDir)) fs.mkdirSync(cacheDir, { recursive: true });
+                fs.writeFileSync(cachePath, JSON.stringify({
+                    name: mp.name,
+                    displayName: mp.displayName,
+                    localPath: mp.localPath,
+                    port: mp.port || 3000
+                }, null, 2), 'utf8');
+            }
+
+            // 6. 自动启动开发服务器
             const port = classification.matchedProject?.port || 3000;
             this.broadcastProgress('dev_server', 'running', '正在启动开发服务器...');
             this.setupDevServerProgress();
@@ -408,6 +463,20 @@ class PRDMonitorService {
             lineCount: lines.length,
             contentLength: content.length
         };
+    }
+
+    /** 从未匹配的需求中生成新项目目录名（英文 slug，避免中文路径） */
+    generateNewProjectSlug(requirement) {
+        const timestamp = Date.now();
+        // 使用 new-project-时间戳，确保跨平台兼容
+        return `new-project-${timestamp}`;
+    }
+
+    /** 从需求中提取项目显示名称 */
+    extractProjectDisplayName(requirement) {
+        const s = (requirement || '').trim().slice(0, 30);
+        if (!s) return '新项目';
+        return s.replace(/\s+/g, ' ').trim() || '新项目';
     }
 
     async generateTasks(latestContent, analysis, classification) {

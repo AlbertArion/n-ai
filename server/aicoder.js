@@ -18,6 +18,7 @@ export class AICoder {
         this.devServerFixRetryCount = 0;
         this.maxDevServerFixRetries = 3;
         this.isAutoFixing = false;
+        this.tryRestoreCurrentProjectFromCache();
     }
 
     /**
@@ -434,12 +435,34 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
     }
 
     /**
+     * 从缓存恢复当前项目（刷新/重启后）
+     */
+    tryRestoreCurrentProjectFromCache() {
+        try {
+            const cachePath = path.join(__dirname, '..', 'new', 'current-project.json');
+            if (!fs.existsSync(cachePath)) return false;
+            const data = JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+            if (data?.localPath && fs.existsSync(data.localPath)) {
+                this.currentProject = data;
+                log('info', `已从缓存恢复项目: ${data.displayName || data.name}`);
+                return true;
+            }
+        } catch (e) {
+            log('warn', `读取项目缓存失败: ${e.message}`);
+        }
+        return false;
+    }
+
+    /**
      * 运行开发服务器
      */
     async runDevServer() {
-        const projectPath = this.currentProject?.localPath;
+        let projectPath = this.currentProject?.localPath;
+        if (!projectPath && this.tryRestoreCurrentProjectFromCache()) {
+            projectPath = this.currentProject?.localPath;
+        }
         if (!projectPath) {
-            log('error', '无法启动开发服务器: 未设置项目路径');
+            log('error', '无法启动开发服务器: 未设置项目路径。请重新发送需求以恢复项目上下文');
             return;
         }
 

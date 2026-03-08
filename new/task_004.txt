@@ -1,11 +1,11 @@
 # Task ID: 4
-# Title: Develop backend API for competition data
+# Title: Design and implement homepage layout
 # Status: pending
-# Dependencies: 1 (pending)
-# Priority: medium
-# Description: Create an API endpoint to fetch and manage competition-related data.
+# Dependencies: 2 (pending), 3 (pending)
+# Priority: high
+# Description: Create the layout and UI components for the homepage of the pet community.
 # Details:
-Use Prisma and Supabase to define the database schema and implement CRUD operations for competition data.
+Develop a responsive homepage layout with sections for featured posts, community highlights, and call-to-action buttons. Use Ant Design components where applicable.
 
 # Test Strategy:
-Validate the API endpoints using Postman or automated tests.
+Test responsiveness across different screen sizes and ensure all interactive elements function correctly.

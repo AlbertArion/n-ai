@@ -26,7 +26,7 @@
             <p>暂无对话</p>
           </div>
           <div
-            v-for="conv in conversations"
+            v-for="conv in sortedConversations"
             :key="conv.id"
             class="sidebar-chat-item"
             :class="{ active: currentConversationId === conv.id }"
@@ -52,23 +52,93 @@
       </div>
     </el-drawer>
 
-    <!-- 右侧预览抽屉：PRD 文件 + 开发服务器 -->
+    <!-- 右侧预览抽屉：PRD 文件 + 开发服务器，支持拖拽调整宽度 -->
     <el-drawer
       v-model="previewDrawerVisible"
       title="预览"
       direction="rtl"
-      size="45%"
+      :size="previewDrawerSize"
       class="preview-drawer"
     >
+      <div class="preview-drawer-inner">
+        <div
+          class="preview-drawer-resize-handle"
+          title="拖拽调整宽度"
+          @mousedown.prevent="onPreviewResizeStart"
+        ></div>
       <div class="preview-drawer-content">
         <el-tabs v-model="previewDrawerTab" class="preview-tabs">
-          <el-tab-pane label="PRD 文件" name="prd">
-            <div class="prd-preview-panel">
-              <div v-if="prdLoading" class="prd-loading">
+          <el-tab-pane label="工作流与日志" name="workflow">
+            <div class="workflow-drawer-panel">
+              <div v-if="!latestWorkflowForDrawer" class="workflow-drawer-empty">
+                <p>暂无工作流数据</p>
+                <p class="hint">发送需求后，工作流进度将在此展示</p>
+              </div>
+              <template v-else>
+                <div class="workflow-drawer-steps">
+                  <div
+                    v-for="step in latestWorkflowForDrawer.steps"
+                    :key="step._uniqKey || step.id"
+                    class="workflow-drawer-step"
+                    :class="step.status"
+                  >
+                    <span class="step-icon">
+                      <span v-if="step.status === 'completed'" class="icon-done">✅</span>
+                      <span v-else-if="step.status === 'running'" class="icon-running"><span class="spinner-sm"></span></span>
+                      <span v-else-if="step.status === 'error'" class="icon-error">❌</span>
+                      <span v-else class="icon-pending">⏳</span>
+                    </span>
+                    <div class="step-body">
+                      <span class="step-label">{{ step.label }}</span>
+                      <span class="step-msg">{{ step.message }}</span>
+                      <!-- 任务拆解结果展示 -->
+                      <div v-if="step.id === 'generate_tasks' && step.tasks && step.tasks.length" class="task-list">
+                        <div v-for="(t, ti) in step.tasks" :key="t.id || ti" class="task-item">
+                          <span class="task-num">{{ t.id || ti + 1 }}.</span>
+                          <span class="task-title">{{ t.titleTrans || t.title }}</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="latestWorkflowForDrawer.logs?.length" class="workflow-drawer-logs">
+                  <div class="logs-title">📋 服务器日志</div>
+                  <div class="logs-list">
+                    <div
+                      v-for="(lg, lgIdx) in latestWorkflowForDrawer.logs"
+                      :key="lgIdx"
+                      class="wf-log-item"
+                      :class="[lg.level, { clickable: isPRDCompleteLog(lg.message) }]"
+                      @click="isPRDCompleteLog(lg.message) && openPRDPreview()"
+                    >
+                      <span class="wf-log-time">{{ formatLogTime(lg.timestamp) }}</span>
+                      <span class="wf-log-msg">
+                        {{ lg.message }}
+                        <template v-if="isPRDCompleteLog(lg.message)">
+                          <el-icon class="open-icon"><View /></el-icon>
+                        </template>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div v-if="latestWorkflowForDrawer.aiOutput" class="workflow-drawer-ai">
+                  <div class="ai-title">🤖 AI 实时输出</div>
+                  <pre class="ai-content">{{ latestWorkflowForDrawer.aiOutput }}</pre>
+                </div>
+              </template>
+            </div>
+          </el-tab-pane>
+          <el-tab-pane label="PRD 与任务" name="prd_tasks">
+            <div class="prd-tasks-panel">
+              <div v-if="prdTasksLoading" class="prd-tasks-loading">
                 <span class="spinner-sm"></span>
                 <span>加载中...</span>
               </div>
-              <div v-else-if="parsedPRD.length" class="prd-cards">
+              <template v-else>
+                <!-- PRD 区域 -->
+                <div class="prd-tasks-section">
+                  <div class="section-title">📋 PRD 需求</div>
+                  <div v-if="parsedPRD.length" class="prd-cards">
                 <div
                   v-for="(block, idx) in parsedPRD"
                   :key="idx"
@@ -122,32 +192,83 @@
               </div>
               <div v-else class="prd-empty">
                 <p>暂无 PRD 内容</p>
-                <p class="hint">工作流完成后点击「PRD处理完成」可预览</p>
               </div>
+                </div>
+                <!-- 任务区域 -->
+                <div class="prd-tasks-section">
+                  <div class="section-title">📝 任务拆解</div>
+                  <div v-if="tasksData.tasks?.length" class="tasks-cards">
+                    <div v-if="tasksData.metadata" class="tasks-metadata">
+                      <span v-if="tasksData.metadata.projectName" class="meta-project">{{ tasksData.metadata.projectName }}</span>
+                      <span v-if="tasksData.metadata.totalTasks" class="meta-count">共 {{ tasksData.metadata.totalTasks }} 个任务</span>
+                    </div>
+                    <div
+                      v-for="(t, idx) in tasksData.tasks"
+                      :key="t.id || idx"
+                      class="task-card"
+                    >
+                      <div class="task-card-header">
+                        <span class="task-id">{{ t.id || idx + 1 }}</span>
+                        <el-tag size="small" :type="t.priority === 'high' ? 'danger' : t.priority === 'medium' ? 'warning' : 'info'">
+                          {{ t.priority || 'medium' }}
+                        </el-tag>
+                        <el-tag v-if="t.status" size="small" type="info">{{ t.status }}</el-tag>
+                      </div>
+                      <div class="task-card-title">{{ t.titleTrans || t.title }}</div>
+                      <div v-if="t.descriptionTrans || t.description" class="task-card-desc">
+                        {{ t.descriptionTrans || t.description }}
+                      </div>
+                      <div v-if="t.dependencies?.length" class="task-card-deps">
+                        依赖任务: {{ t.dependencies.join(', ') }}
+                      </div>
+                      <details v-if="t.detailsTrans || t.details" class="task-card-details">
+                        <summary>详情</summary>
+                        <p>{{ t.detailsTrans || t.details }}</p>
+                      </details>
+                    </div>
+                  </div>
+                  <div v-else class="tasks-empty">
+                    <p>暂无任务数据</p>
+                  </div>
+                </div>
+              </template>
             </div>
           </el-tab-pane>
-          <el-tab-pane label="运行预览" name="dev">
-            <div class="dev-preview-panel">
-              <div v-if="!currentDevServer?.url" class="dev-empty">
-                <p>开发服务器未就绪</p>
-                <p class="hint">工作流完成后将在此处展示运行预览</p>
+          <el-tab-pane label="运行预览" name="dev" class="tab-pane-dev">
+            <div ref="devPreviewPanelRef" class="dev-preview-panel">
+              <div ref="devUrlBarRef" class="dev-url-bar">
+                <el-input
+                  v-model="previewUrlInput"
+                  class="dev-url-input"
+                  :placeholder="currentDevServer?.url ? '输入预览地址，按 Enter 刷新' : '输入预览地址（如 http://localhost:5173），按 Enter 加载'"
+                  @keyup.enter="applyPreviewUrl"
+                />
+                <el-button
+                  size="small"
+                  link
+                  :disabled="!previewUrlLoaded"
+                  @click="openInBrowser(previewUrlLoaded)"
+                >
+                  新窗口打开
+                </el-button>
               </div>
-              <div v-else class="dev-iframe-wrap">
-                <div class="dev-url-bar">
-                  <span>{{ currentDevServer.url }}</span>
-                  <el-button size="small" link @click="openInBrowser(currentDevServer.url)">
-                    新窗口打开
-                  </el-button>
-                </div>
+              <div v-if="!previewUrlLoaded" class="dev-empty">
+                <p>开发服务器未就绪或未输入地址</p>
+                <p class="hint">在上方地址栏输入 URL，按 Enter 键加载预览</p>
+              </div>
+              <div v-else class="dev-iframe-wrap" :style="{ height: previewIframeHeight + 'px' }">
                 <iframe
-                  :src="currentDevServer.url"
+                  :key="previewUrlLoaded"
+                  :src="previewUrlLoaded"
                   class="dev-preview-iframe"
+                  :style="{ height: previewIframeHeight + 'px' }"
                   sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
                 />
               </div>
             </div>
           </el-tab-pane>
         </el-tabs>
+      </div>
       </div>
     </el-drawer>
 
@@ -164,7 +285,6 @@
         </div>
         <div class="header-right">
           <el-button
-            v-if="currentDevServer?.url"
             @click="openDevPreview"
             class="btn-ghost"
           >
@@ -260,6 +380,13 @@
                     <div class="step-content">
                       <div class="step-label">{{ step.label }}</div>
                       <div class="step-message">{{ step.message }}</div>
+                      <!-- 任务拆解结果展示 -->
+                      <div v-if="step.id === 'generate_tasks' && step.tasks && step.tasks.length" class="task-list-inline">
+                        <div v-for="(t, ti) in step.tasks" :key="t.id || ti" class="task-item-inline">
+                          <span class="task-num">{{ t.id || ti + 1 }}.</span>
+                          <span class="task-title">{{ t.titleTrans || t.title }}</span>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -424,8 +551,14 @@
       <!-- 底部输入区域 -->
       <div class="chat-input-area">
         <div class="input-container">
-          <el-input v-model="inputText" type="textarea" :rows="3" placeholder="输入文字消息或点击录音按钮发送语音..."
-            @keydown.enter.ctrl="sendTextMessage" />
+          <el-input
+            v-model="inputText"
+            type="textarea"
+            :rows="3"
+            :placeholder="isRecording ? '录音转写内容可直接在此编辑修正...' : '输入文字消息或点击录音按钮发送语音...'"
+            @keydown.enter.ctrl="sendTextMessage"
+            @input="onInputTextChange"
+          />
           <div class="input-actions">
             <el-button :type="isRecording ? 'danger' : 'primary'" :icon="isRecording ? 'VideoPause' : 'Microphone'"
               circle size="large" @click="toggleRecording" :loading="isProcessing" />
@@ -435,13 +568,15 @@
           </div>
         </div>
 
-        <!-- 录音状态显示 -->
+        <!-- 录音状态显示：转写内容已在上方输入框中，可随时编辑 -->
         <div v-if="isRecording" class="recording-status">
           <el-icon class="recording-icon">
             <Timer />
           </el-icon>
-          <span>正在录音... {{ formatTime(recordingTime) }}</span>
-          <span v-if="interimTranscript" class="interim-text">{{ interimTranscript }}</span>
+          <span>正在录音... {{ formatTime(recordingTime) }} · 可直接编辑上方转写内容</span>
+          <el-button size="small" type="danger" plain class="recording-cancel-btn" @click="cancelRecording">
+            取消
+          </el-button>
         </div>
       </div>
     </div>
@@ -451,7 +586,7 @@
 
 <script setup>
 import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   Cpu,
   Tools,
@@ -482,10 +617,13 @@ const {
   textToSpeech,
   getAvailableVoices,
   sendVoiceToPRD,
-  getPRDContent
+  getPRDContent,
+  getTasksContent
 } = useMedicalSpeechAPI()
 
 const isRecording = ref(false)
+/** 用户点击「取消」时置为 true，结束/onstop 时不再发送 */
+const isRecordingCancelled = ref(false)
 const isProcessing = ref(false)
 const isTTSLoading = ref(false)
 const isTTSPlaying = ref(false)
@@ -505,11 +643,55 @@ const currentConversationId = ref(null)
 const sidebarVisible = ref(false)
 const chatMessagesRef = ref(null)
 const interimTranscript = ref('')
+/** 录音时用户是否手动编辑过转写文字，若编辑过则不再用识别结果覆盖 */
+const userHasEditedTranscript = ref(false)
+/** 是否正在由识别结果更新 inputText，避免误判为用户编辑 */
+let isSyncingTranscriptToInput = false
 const previewDrawerVisible = ref(false)
-const previewDrawerTab = ref('prd')
+const previewDrawerTab = ref('prd_tasks')
+/** 预览抽屉宽度，支持拖拽调整，格式为 '45%' 或 '500px' */
+const previewDrawerSize = ref('45%')
+const PREVIEW_DRAWER_MIN_PX = 320
+const PREVIEW_DRAWER_MAX_PCT = 80
+
+function getPreviewDrawerWidthPx() {
+  const s = previewDrawerSize.value
+  if (s.endsWith('%')) {
+    return Math.round(window.innerWidth * parseFloat(s) / 100)
+  }
+  return parseInt(s, 10) || 400
+}
+
+function onPreviewResizeStart(e) {
+  e.preventDefault()
+  const startX = e.clientX
+  const startW = getPreviewDrawerWidthPx()
+  const maxPx = Math.round(window.innerWidth * PREVIEW_DRAWER_MAX_PCT / 100)
+
+  function onMove(ev) {
+    const dx = startX - ev.clientX
+    const newW = Math.max(PREVIEW_DRAWER_MIN_PX, Math.min(maxPx, startW + dx))
+    previewDrawerSize.value = `${newW}px`
+  }
+  function onUp() {
+    document.removeEventListener('mousemove', onMove)
+    document.removeEventListener('mouseup', onUp)
+    document.body.style.cursor = ''
+    document.body.style.userSelect = ''
+  }
+  document.addEventListener('mousemove', onMove)
+  document.addEventListener('mouseup', onUp)
+  document.body.style.cursor = 'ew-resize'
+  document.body.style.userSelect = 'none'
+}
 const prdContent = ref('')
 const prdLoading = ref(false)
+const tasksData = ref({ tasks: [], metadata: null })
+const tasksLoading = ref(false)
+const prdTasksLoading = ref(false)
 let mediaRecorder = null
+/** 无 SpeechRecognition 时使用 MediaRecorder 录制，结束后上传服务端转写 */
+let recordingFallbackChunks = []
 
 /** 解析 PRD 原始文本为结构化卡片数据 */
 function parsePRDContent(raw) {
@@ -617,6 +799,15 @@ const currentConversation = computed(() =>
   conversations.value.find(c => c.id === currentConversationId.value)
 )
 
+/** 历史对话按创建时间倒序（最新在上） */
+const sortedConversations = computed(() =>
+  [...conversations.value].sort((a, b) => {
+    const tA = a.createdAt instanceof Date ? a.createdAt.getTime() : new Date(a.createdAt).getTime()
+    const tB = b.createdAt instanceof Date ? b.createdAt.getTime() : new Date(b.createdAt).getTime()
+    return tB - tA
+  })
+)
+
 const messages = computed(() => currentConversation.value?.messages ?? [])
 
 const getActiveMessages = () => currentConversation.value?.messages ?? null
@@ -710,6 +901,50 @@ const loadFromStorage = () => {
 
 watch([conversations, currentConversationId], saveToStorage, { deep: true })
 
+/** 加载 PRD 与任务（切换到此 tab 或抽屉打开且在此 tab 时触发，确保文件存在即展示） */
+const loadPrdAndTasks = async () => {
+  if (prdTasksLoading.value) return
+  prdTasksLoading.value = true
+  try {
+    const [prdRes, tasksRes] = await Promise.all([
+      getPRDContent().catch(() => ({ success: false })),
+      getTasksContent().catch(() => ({ success: false }))
+    ])
+    if (prdRes?.success && prdRes.content) prdContent.value = prdRes.content
+    else prdContent.value = ''
+    if (tasksRes?.success) {
+      tasksData.value = { tasks: tasksRes.tasks || [], metadata: tasksRes.metadata || null }
+    } else {
+      tasksData.value = { tasks: [], metadata: null }
+    }
+  } finally {
+    prdTasksLoading.value = false
+  }
+}
+
+watch(previewDrawerTab, (tab) => {
+  if (tab === 'prd_tasks') loadPrdAndTasks()
+})
+
+watch([previewDrawerVisible, previewDrawerTab], () => {
+  if (previewDrawerVisible.value && previewDrawerTab.value === 'dev') {
+    nextTick(() => {
+      updatePreviewIframeHeight()
+      // 若面板刚挂载，补上 ResizeObserver
+      const panel = devPreviewPanelRef.value
+      if (panel && !previewPanelEl && typeof ResizeObserver !== 'undefined') {
+        previewPanelEl = panel
+        previewHeightObserver = new ResizeObserver(() => updatePreviewIframeHeight())
+        previewHeightObserver.observe(panel)
+      }
+    })
+  }
+})
+
+watch(previewDrawerVisible, (visible) => {
+  if (visible && previewDrawerTab.value === 'prd_tasks') loadPrdAndTasks()
+})
+
 // 工作流进度 - 嵌入到 messages 聊天流中
 let workflowWs = null
 let currentWorkflowMsg = null
@@ -725,6 +960,26 @@ const STEP_LABELS = {
   error: '❌ 处理出错'
 }
 
+const STEP_ORDER = ['extract_requirement', 'analyze_prd', 'classify_project', 'generate_tasks', 'ai_coding', 'dev_server', 'done', 'error']
+
+const findLatestWorkflowMsg = () => {
+  const msgs = getActiveMessages()
+  if (!msgs) return null
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].type === 'workflow') return msgs[i]
+  }
+  return null
+}
+
+const findWorkflowMsgWithDevServer = () => {
+  const msgs = getActiveMessages()
+  if (!msgs) return null
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].type === 'workflow' && msgs[i].devServer) return msgs[i]
+  }
+  return null
+}
+
 // 计算属性
 const recordingHint = computed(() => {
   if (isRecording.value) {
@@ -736,6 +991,97 @@ const recordingHint = computed(() => {
 const currentDevServer = computed(() => {
   const wf = findWorkflowMsgWithDevServer()
   return wf?.devServer || null
+})
+
+/** 预览 URL：可编辑，Enter 提交后刷新 iframe */
+const previewUrlInput = ref('')
+const previewUrlLoaded = ref('')
+
+/** 运行预览 iframe 动态高度：地址栏到面板底部的剩余空间 */
+const devPreviewPanelRef = ref(null)
+const devUrlBarRef = ref(null)
+const previewIframeHeight = ref(400)
+
+const updatePreviewIframeHeight = () => {
+  const panel = devPreviewPanelRef.value
+  const urlBar = devUrlBarRef.value
+  if (panel && urlBar && panel.offsetHeight > 0) {
+    const h = panel.offsetHeight - urlBar.offsetHeight
+    if (h > 0) previewIframeHeight.value = h
+  }
+}
+
+/** 规范化 URL：缺少协议时补全 http://，避免 "scheme does not have a registered handler" 报错 */
+const normalizePreviewUrl = (url) => {
+  const s = (url || '').trim()
+  if (!s) return ''
+  if (/^https?:\/\//i.test(s)) return s
+  return `http://${s}`
+}
+
+watch(() => currentDevServer.value?.url, (url) => {
+  if (url) {
+    const normalized = normalizePreviewUrl(url)
+    previewUrlInput.value = normalized
+    previewUrlLoaded.value = normalized
+  }
+}, { immediate: true })
+
+const applyPreviewUrl = () => {
+  const url = normalizePreviewUrl(previewUrlInput.value)
+  if (url) {
+    previewUrlLoaded.value = url
+  }
+}
+
+/** 抽屉中展示的完整工作流（聚合本对话所有 workflow 消息） */
+const latestWorkflowForDrawer = computed(() => {
+  const msgs = getActiveMessages()
+  if (!msgs) return null
+  const workflowMsgs = msgs.filter(m => m.type === 'workflow')
+  if (!workflowMsgs.length) return null
+
+  // 合并所有 workflow 的 steps：同一 step.id 只保留最新状态，避免重复展示过期的 running
+  const stepById = new Map()
+  workflowMsgs.forEach((wf, msgIdx) => {
+    const list = wf.steps || []
+    list.forEach((s, stepIdx) => {
+      stepById.set(s.id, { ...s, _uniqKey: `${msgIdx}_${stepIdx}_${s.id}` })
+    })
+  })
+  const ordered = STEP_ORDER.filter(id => stepById.has(id)).map(id => stepById.get(id))
+  const extra = [...stepById.entries()].filter(([id]) => !STEP_ORDER.includes(id)).map(([, v]) => v)
+  const steps = [...ordered, ...extra]
+
+  // 合并所有 logs，按时间排序
+  const allLogs = []
+  workflowMsgs.forEach(wf => {
+    const logs = wf.logs || []
+    logs.forEach(lg => allLogs.push(lg))
+  })
+  allLogs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0))
+
+  // 合并 aiOutput，用分隔符连接
+  const aiOutputParts = workflowMsgs
+    .map(wf => wf.aiOutput?.trim())
+    .filter(Boolean)
+  const aiOutput = aiOutputParts.length ? aiOutputParts.join('\n\n---\n\n') : ''
+
+  // devServer 取最新有 devServer 的那条
+  let devServer = null
+  for (let i = workflowMsgs.length - 1; i >= 0; i--) {
+    if (workflowMsgs[i].devServer) {
+      devServer = workflowMsgs[i].devServer
+      break
+    }
+  }
+
+  return {
+    steps,
+    logs: allLogs,
+    aiOutput: aiOutput || undefined,
+    devServer
+  }
 })
 
 // 工作流 WebSocket 连接
@@ -756,8 +1102,22 @@ const connectWorkflowWs = () => {
           currentWorkflowMsg.aiOutput += data.text
         }
         scrollToBottom()
+      } else if (data.type === 'workflow_tasks_ready') {
+        const wf = findLatestWorkflowMsg()
+        if (wf && data.tasks && Array.isArray(data.tasks)) {
+          const step = wf.steps.find(s => s.id === 'generate_tasks')
+          if (step) step.tasks = data.tasks
+        }
+        scrollToBottom()
       } else if (data.type === 'processing_complete') {
+        const wf = findLatestWorkflowMsg()
+        if (wf && data.result?.taskResult?.tasks && Array.isArray(data.result.taskResult.tasks)) {
+          const step = wf.steps.find(s => s.id === 'generate_tasks')
+          if (step && !step.tasks) step.tasks = data.result.taskResult.tasks
+        }
         currentWorkflowMsg = null
+      } else if (data.type === 'error') {
+        handleWorkflowError(data.message)
       } else if (data.type === 'dev_server_starting') {
         handleDevServerStarting(data)
       } else if (data.type === 'dev_server_ready') {
@@ -773,6 +1133,11 @@ const connectWorkflowWs = () => {
   }
 
   workflowWs.onclose = () => {
+    // 连接断开时，若当前有进行中的工作流，需更新 UI 为中断状态
+    const wf = findLatestWorkflowMsg()
+    if (wf && wf.steps.some(s => s.status === 'running')) {
+      handleWorkflowError('连接已断开，后台服务可能已停止')
+    }
     setTimeout(connectWorkflowWs, 3000)
   }
 
@@ -802,10 +1167,33 @@ const ensureWorkflowMessage = () => {
 
 const handleWorkflowProgress = (data) => {
   const { step, status, message } = data
-  const wf = ensureWorkflowMessage()
+  // 优先使用已有工作流消息（dev_server completed 可能晚于 done 到达，此时 currentWorkflowMsg 已为 null）
+  const wf = findLatestWorkflowMsg() || ensureWorkflowMessage()
   const existing = wf.steps.find(s => s.id === step)
 
   if (step === 'done' || step === 'error') {
+    // 出错时，将当前所有 running 的步骤都标记为 error，结束 loading 状态
+    if (step === 'error') {
+      wf.steps.forEach(s => {
+        if (s.status === 'running') {
+          s.status = 'error'
+          s.message = message
+        }
+      })
+      if (wf.devServer) {
+        wf.devServer.running = false
+        wf.devServer.url = ''
+      }
+    }
+    // 收到 done 时，将仍为 running 的步骤（如 dev_server）标记为 completed，避免下方已结束但上方仍 loading
+    if (step === 'done') {
+      wf.steps.forEach(s => {
+        if (s.status === 'running') {
+          s.status = 'completed'
+          s.message = s.id === 'dev_server' ? '开发服务器后台启动中' : '已完成'
+        }
+      })
+    }
     if (!existing) {
       wf.steps.push({
         id: step,
@@ -843,22 +1231,31 @@ const handleWorkflowLog = (data) => {
   scrollToBottom()
 }
 
-const findLatestWorkflowMsg = () => {
-  const msgs = getActiveMessages()
-  if (!msgs) return null
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    if (msgs[i].type === 'workflow') return msgs[i]
+/** 处理工作流错误：结束所有 loading 状态 */
+const handleWorkflowError = (message) => {
+  const wf = findLatestWorkflowMsg()
+  if (wf) {
+    wf.steps.forEach(s => {
+      if (s.status === 'running') {
+        s.status = 'error'
+        s.message = message || '处理失败'
+      }
+    })
+    if (wf.devServer) {
+      wf.devServer.running = false
+      wf.devServer.url = ''
+    }
+    if (!wf.steps.find(s => s.id === 'error')) {
+      wf.steps.push({
+        id: 'error',
+        label: STEP_LABELS.error,
+        status: 'error',
+        message: message || '处理失败'
+      })
+    }
   }
-  return null
-}
-
-const findWorkflowMsgWithDevServer = () => {
-  const msgs = getActiveMessages()
-  if (!msgs) return null
-  for (let i = msgs.length - 1; i >= 0; i--) {
-    if (msgs[i].type === 'workflow' && msgs[i].devServer) return msgs[i]
-  }
-  return null
+  currentWorkflowMsg = null
+  scrollToBottom()
 }
 
 const handleDevServerStarting = (data) => {
@@ -878,6 +1275,12 @@ const handleDevServerReady = (data) => {
   const wf = findWorkflowMsgWithDevServer()
   if (wf) {
     wf.devServer.url = data.url
+    // 同时将「启动开发服务器」步骤标记为完成，避免 workflow_progress 时序问题导致一直 loading
+    const step = wf.steps?.find(s => s.id === 'dev_server')
+    if (step && step.status === 'running') {
+      step.status = 'completed'
+      step.message = data.url ? `开发服务器已就绪: ${data.url}` : '开发服务器已就绪'
+    }
   }
   scrollToBottom()
 }
@@ -914,35 +1317,29 @@ const stopDevServer = async () => {
 }
 
 const openInBrowser = (url) => {
-  window.open(url, '_blank')
+  const normalized = normalizePreviewUrl(url)
+  if (normalized) window.open(normalized, '_blank')
 }
 
 const isPRDCompleteLog = (msg) => {
   return typeof msg === 'string' && msg.includes('PRD处理完成')
 }
 
-const openPRDPreview = async () => {
+/** 打开 PRD 与任务 tab，自动加载最新内容（文件存在即展示） */
+const openPRDPreview = () => {
   previewDrawerVisible.value = true
-  previewDrawerTab.value = 'prd'
-  prdLoading.value = true
-  prdContent.value = ''
-  try {
-    const res = await getPRDContent()
-    if (res?.success && res.content) {
-      prdContent.value = res.content
-    }
-  } catch (e) {
-    ElMessage.error('获取 PRD 内容失败')
-    prdContent.value = ''
-  } finally {
-    prdLoading.value = false
-  }
+  previewDrawerTab.value = 'prd_tasks'
+  loadPrdAndTasks()
 }
 
 const openDevPreview = () => {
   previewDrawerVisible.value = true
   previewDrawerTab.value = 'dev'
 }
+
+// 运行预览 iframe 高度 ResizeObserver
+let previewHeightObserver = null
+let previewPanelEl = null
 
 // 生命周期
 onMounted(async () => {
@@ -951,9 +1348,24 @@ onMounted(async () => {
   detectEnvironment()
   connectWorkflowWs()
   nextTick(() => scrollToBottom())
+
+  // 监听预览面板尺寸变化，动态更新 iframe 高度
+  nextTick(() => {
+    const panel = devPreviewPanelRef.value
+    if (panel && typeof ResizeObserver !== 'undefined') {
+      previewPanelEl = panel
+      previewHeightObserver = new ResizeObserver(() => updatePreviewIframeHeight())
+      previewHeightObserver.observe(panel)
+    }
+  })
 })
 
 onUnmounted(() => {
+  if (previewHeightObserver && previewPanelEl) {
+    previewHeightObserver.unobserve(previewPanelEl)
+    previewHeightObserver = null
+    previewPanelEl = null
+  }
   stopRecording()
   stopTTS()
   if (speechRecognition) {
@@ -977,8 +1389,6 @@ const detectEnvironment = () => {
   const isWeChat = /MicroMessenger/i.test(navigator.userAgent)
   if (isWeChat) {
     ElMessage.info('检测到微信环境，将使用微信TTS SDK')
-  } else {
-    ElMessage.info('网页环境，将使用通义大模型TTS接口')
   }
 }
 
@@ -1001,6 +1411,19 @@ const loadAvailableVoices = async () => {
   }
 }
 
+/** 输入框内容变化时，若在录音中且为用户手动编辑，则标记不再自动覆盖 */
+const onInputTextChange = () => {
+  if (isRecording.value && !isSyncingTranscriptToInput) {
+    userHasEditedTranscript.value = true
+  }
+}
+
+const cancelRecording = () => {
+  if (!isRecording.value) return
+  isRecordingCancelled.value = true
+  stopRecording()
+}
+
 const toggleRecording = () => {
   if (isRecording.value) {
     stopRecording()
@@ -1011,20 +1434,54 @@ const toggleRecording = () => {
 
 const startRecording = async () => {
   try {
+    isRecordingCancelled.value = false
     const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-    if (!SpeechRecognition) {
-      ElMessage.error('当前浏览器不支持语音识别，请使用 Chrome 或 Edge')
-      return
-    }
+    const hasSpeechRecognition = !!SpeechRecognition
 
     // 先请求麦克风权限
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      throw new Error('浏览器不支持麦克风访问')
+      ElMessage.error('当前浏览器不支持麦克风访问')
+      return
     }
 
-    const permissionStatus = await navigator.permissions.query({ name: 'microphone' })
-    if (permissionStatus.state === 'denied') {
+    let permissionStatus = null
+    try {
+      if (navigator.permissions?.query) {
+        permissionStatus = await navigator.permissions.query({ name: 'microphone' })
+      }
+    } catch (_) { /* 部分浏览器不支持 microphone 权限查询，跳过 */ }
+    if (permissionStatus?.state === 'denied') {
       ElMessage.error('麦克风权限被拒绝，请在浏览器设置中允许麦克风访问')
+      return
+    }
+
+    // 无 SpeechRecognition 时使用 MediaRecorder 录音 + 服务端转写（兼容 Safari、微信等）
+    if (!hasSpeechRecognition) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : (MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : 'audio/webm')
+      recordingFallbackChunks = []
+      mediaRecorder = new MediaRecorder(stream, { mimeType })
+      mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) recordingFallbackChunks.push(e.data) }
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop())
+        isRecording.value = false
+        if (recordingTimer.value) {
+          clearInterval(recordingTimer.value)
+          recordingTimer.value = null
+        }
+        if (isRecordingCancelled.value) {
+          inputText.value = ''
+          isRecordingCancelled.value = false
+          return
+        }
+        const blob = new Blob(recordingFallbackChunks, { type: mimeType })
+        await transcribeAudio(blob, mimeType.includes('webm') ? 'webm' : 'mp4')
+      }
+      mediaRecorder.start(1000)
+      isRecording.value = true
+      recordingTime.value = 0
+      recordingTimer.value = setInterval(() => { recordingTime.value++ }, 1000)
+      ElMessage.success('正在录音，结束后点击停止，将上传转写（服务端识别）')
       return
     }
 
@@ -1036,8 +1493,11 @@ const startRecording = async () => {
     speechRecognition.maxAlternatives = 1
 
     let finalTranscript = ''
+    /** 用户编辑时的 finalTranscript 快照，用于后续只追加新增的识别内容 */
+    let finalTranscriptAtEdit = null
 
     speechRecognition.onresult = (event) => {
+      const prevFinal = finalTranscript
       let interim = ''
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const transcript = event.results[i][0].transcript
@@ -1047,7 +1507,27 @@ const startRecording = async () => {
           interim += transcript
         }
       }
-      interimTranscript.value = finalTranscript + interim
+      const newTranscript = finalTranscript + interim
+      interimTranscript.value = newTranscript
+
+      if (!userHasEditedTranscript.value) {
+        isSyncingTranscriptToInput = true
+        inputText.value = newTranscript
+        isSyncingTranscriptToInput = false
+      } else {
+        // 用户已编辑过：不再覆盖，但将「编辑之后」新识别的 final 内容追加到末尾
+        if (finalTranscriptAtEdit === null) {
+          finalTranscriptAtEdit = prevFinal
+        }
+        const newFinalPart = finalTranscript.slice(finalTranscriptAtEdit.length)
+        if (newFinalPart.trim()) {
+          isSyncingTranscriptToInput = true
+          const current = (inputText.value || '').trim()
+          inputText.value = current ? `${current} ${newFinalPart}` : newFinalPart
+          isSyncingTranscriptToInput = false
+          finalTranscriptAtEdit = finalTranscript
+        }
+      }
     }
 
     speechRecognition.onerror = (event) => {
@@ -1063,14 +1543,20 @@ const startRecording = async () => {
 
     speechRecognition.onend = async () => {
       if (!isRecording.value) return
-      // 录音结束，处理最终结果
       isRecording.value = false
+      userHasEditedTranscript.value = false
       if (recordingTimer.value) {
         clearInterval(recordingTimer.value)
         recordingTimer.value = null
       }
+      if (isRecordingCancelled.value) {
+        inputText.value = ''
+        interimTranscript.value = ''
+        isRecordingCancelled.value = false
+        return
+      }
 
-      const transcript = finalTranscript.trim() || interimTranscript.value.trim()
+      const transcript = (inputText.value || '').trim() || finalTranscript.trim() || interimTranscript.value.trim()
       interimTranscript.value = ''
 
       if (!transcript) {
@@ -1089,12 +1575,15 @@ const startRecording = async () => {
       scrollToBottom()
 
       await sendToAI(userMessage)
+      inputText.value = ''
     }
 
     speechRecognition.start()
     isRecording.value = true
     recordingTime.value = 0
     interimTranscript.value = ''
+    userHasEditedTranscript.value = false
+    inputText.value = ''
 
     recordingTimer.value = setInterval(() => {
       recordingTime.value++
@@ -1131,7 +1620,7 @@ const stopRecording = () => {
   }
 }
 
-const transcribeAudio = async (audioBlob) => {
+const transcribeAudio = async (audioBlob, audioExt = 'wav') => {
   isProcessing.value = true
 
   try {
@@ -1153,7 +1642,8 @@ const transcribeAudio = async (audioBlob) => {
       language: 'zh-CN',
       domain: 'medical',
       userAgent: navigator.userAgent,
-      recordingDuration: recordingTime.value
+      recordingDuration: recordingTime.value,
+      audioFilename: `recording.${audioExt}`
     })
 
     if (response.success) {
@@ -1191,6 +1681,7 @@ const transcribeAudio = async (audioBlob) => {
 
       // 自动发送给AI处理
       await sendToAI(userMessage)
+      inputText.value = ''
 
       ElMessage.success('语音转文字完成，AI增强处理完成')
     } else {
@@ -1516,13 +2007,26 @@ const selectConversation = (convId) => {
   inputText.value = ''
 }
 
-const deleteConversation = (convId) => {
-  const idx = conversations.value.findIndex(c => c.id === convId)
-  if (idx >= 0) {
-    conversations.value.splice(idx, 1)
-    if (currentConversationId.value === convId) {
-      currentConversationId.value = conversations.value[0]?.id ?? null
+const deleteConversation = async (convId) => {
+  try {
+    await ElMessageBox.confirm(
+      '确定要删除这条对话吗？',
+      '确认删除',
+      {
+        confirmButtonText: '确定',
+        cancelButtonText: '取消',
+        type: 'warning'
+      }
+    )
+    const idx = conversations.value.findIndex(c => c.id === convId)
+    if (idx >= 0) {
+      conversations.value.splice(idx, 1)
+      if (currentConversationId.value === convId) {
+        currentConversationId.value = conversations.value[0]?.id ?? null
+      }
     }
+  } catch {
+    // 用户取消
   }
 }
 
@@ -1648,6 +2152,7 @@ const particleStyle = (i) => {
   align-items: center;
   gap: 10px;
   font-size: 22px;
+  flex-shrink: 0;
   font-weight: 700;
   margin: 0 0 4px 0;
   font-family: 'Inter', sans-serif;
@@ -1684,6 +2189,10 @@ const particleStyle = (i) => {
   transition: all var(--transition-normal) !important;
 }
 
+.btn-ghost :deep(.el-icon) {
+  margin-right: 6px;
+}
+
 .btn-ghost:hover {
   border-color: var(--border-hover) !important;
   color: var(--text-primary) !important;
@@ -1698,6 +2207,10 @@ const particleStyle = (i) => {
   font-size: 12px !important;
 }
 
+.btn-ghost-danger :deep(.el-icon) {
+  margin-right: 6px;
+}
+
 .btn-ghost-danger:hover {
   background: rgba(244, 63, 94, 0.1) !important;
   border-color: rgba(244, 63, 94, 0.4) !important;
@@ -1707,41 +2220,47 @@ const particleStyle = (i) => {
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 24px;
+  overflow-x: hidden;
+  padding: 16px 24px 24px;
   background: transparent;
 }
 
-/* ===== Welcome Screen ===== */
+/* ===== Welcome Screen（紧凑布局，首屏无需滚动） ===== */
 .welcome-message {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 100%;
+  min-height: 100%;
+  padding: 12px 24px 24px;
   text-align: center;
+  box-sizing: border-box;
 }
 
 .welcome-content {
   animation: fadeIn 0.8s ease-out;
+  width: 100%;
+  max-width: 100%;
 }
 
 .welcome-badge {
   display: inline-block;
-  padding: 6px 18px;
+  padding: 4px 14px;
   border: 1px solid var(--border-accent);
   border-radius: 50px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.12em;
   color: var(--accent-cyan);
-  margin-bottom: 32px;
+  margin-bottom: 16px;
   background: var(--accent-cyan-dim);
+  white-space: nowrap;
 }
 
 .welcome-title {
-  font-size: 56px;
+  font-size: 42px;
   font-weight: 800;
   line-height: 1.15;
-  margin-bottom: 20px;
+  margin-bottom: 12px;
   font-family: 'Inter', 'PingFang SC', sans-serif;
 }
 
@@ -1754,9 +2273,9 @@ const particleStyle = (i) => {
 
 .welcome-desc {
   color: var(--text-secondary);
-  font-size: 15px;
-  margin-bottom: 40px;
-  line-height: 1.6;
+  font-size: 14px;
+  margin-bottom: 20px;
+  line-height: 1.5;
   max-width: 420px;
   margin-left: auto;
   margin-right: auto;
@@ -1765,19 +2284,19 @@ const particleStyle = (i) => {
 .welcome-stats {
   display: flex;
   justify-content: center;
-  gap: 48px;
-  margin-bottom: 48px;
+  gap: 32px;
+  margin-bottom: 24px;
 }
 
 .stat-item {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .stat-value {
-  font-size: 32px;
+  font-size: 26px;
   font-weight: 800;
   font-family: 'Inter', sans-serif;
 }
@@ -1787,14 +2306,14 @@ const particleStyle = (i) => {
 .stat-value.purple { color: var(--accent-purple); }
 
 .stat-label {
-  font-size: 12px;
+  font-size: 11px;
   color: var(--text-muted);
   letter-spacing: 0.04em;
 }
 
 .welcome-features {
   display: flex;
-  gap: 24px;
+  gap: 16px;
   justify-content: center;
   flex-wrap: wrap;
 }
@@ -1803,15 +2322,15 @@ const particleStyle = (i) => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   color: var(--text-secondary);
-  font-size: 13px;
-  padding: 16px 24px;
+  font-size: 12px;
+  padding: 12px 20px;
   border-radius: var(--radius-md);
   background: var(--bg-card);
   border: 1px solid var(--border-subtle);
   transition: all var(--transition-normal);
-  min-width: 120px;
+  min-width: 100px;
 }
 
 .feature-item:hover {
@@ -1821,8 +2340,8 @@ const particleStyle = (i) => {
 }
 
 .feature-icon {
-  width: 40px;
-  height: 40px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1831,7 +2350,7 @@ const particleStyle = (i) => {
 }
 
 .feature-icon .el-icon {
-  font-size: 20px;
+  font-size: 18px;
   color: var(--accent-cyan);
 }
 
@@ -1913,6 +2432,7 @@ const particleStyle = (i) => {
   color: var(--text-primary);
   font-size: 14px;
   line-height: 1.6;
+  text-align: left;
 }
 
 .message-item.user .message-text {
@@ -2186,6 +2706,10 @@ const particleStyle = (i) => {
   color: var(--accent-rose);
   font-size: 13px;
   flex-wrap: wrap;
+}
+
+.recording-cancel-btn {
+  margin-left: auto;
 }
 
 .recording-icon {
@@ -2467,6 +2991,34 @@ const particleStyle = (i) => {
   text-overflow: ellipsis;
 }
 
+.task-list-inline {
+  margin-top: 8px;
+  padding-left: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.task-item-inline {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 6px;
+}
+
+.task-item-inline .task-num {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.task-item-inline .task-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* AI Output */
 .workflow-ai-output {
   margin-top: 12px;
@@ -2555,7 +3107,7 @@ const particleStyle = (i) => {
 }
 
 .wf-log-item .open-icon {
-  margin-left: 6px;
+  margin-left: 2px;
   font-size: 12px;
   vertical-align: middle;
   color: var(--accent-cyan);
@@ -2665,18 +3217,59 @@ const particleStyle = (i) => {
 }
 
 /* ===== 右侧预览抽屉 ===== */
+.preview-drawer :deep(.el-drawer) {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+}
+
+.preview-drawer-inner {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.preview-drawer-resize-handle {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 6px;
+  cursor: ew-resize;
+  z-index: 10;
+  background: transparent;
+  transition: background 0.15s;
+}
+.preview-drawer-resize-handle:hover,
+.preview-drawer-resize-handle:active {
+  background: rgba(99, 102, 241, 0.3);
+}
+
 .preview-drawer :deep(.el-drawer__header) {
   color: var(--text-primary);
   border-bottom: 1px solid var(--border-subtle);
   margin-bottom: 0;
   padding: 16px 20px;
+  flex-shrink: 0;
 }
 
-.preview-drawer-content {
-  height: 100%;
+.preview-drawer :deep(.el-drawer__body) {
+  flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  padding: 0;
+  min-height: 0;
+}
+
+.preview-drawer-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  min-height: 0;
 }
 
 .preview-tabs {
@@ -2693,18 +3286,338 @@ const particleStyle = (i) => {
 .preview-tabs :deep(.el-tabs__content) {
   flex: 1;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.preview-tabs :deep(.el-tabs__content-wrap) {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: 100%;
+}
+
+.preview-tabs :deep(.el-tabs__content) {
+  flex: 1;
+  min-height: 0;
 }
 
 .preview-tabs :deep(.el-tab-pane) {
   height: 100%;
   overflow: auto;
+  padding: 12px 0 24px 0;
+}
+
+.preview-tabs :deep(.tab-pane-dev) {
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  height: 100%;
+}
+
+/* 确保运行预览内的地址栏和内容正确展示，iframe 全高 */
+.preview-tabs :deep(.tab-pane-dev) > div {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  height: 100%;
+}
+
+/* 工作流与日志 tab */
+.workflow-drawer-panel {
+  height: 100%;
+  overflow: auto;
+  padding: 12px 16px 24px;
+}
+
+.workflow-drawer-empty {
+  padding: 40px 20px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.workflow-drawer-empty .hint {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.workflow-drawer-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.workflow-drawer-step {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
+}
+
+.workflow-drawer-step .step-icon {
+  flex-shrink: 0;
+}
+
+.workflow-drawer-step .step-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.workflow-drawer-step .step-label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.workflow-drawer-step .step-msg {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.workflow-drawer-step .task-list {
+  margin-top: 8px;
+  padding-left: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.workflow-drawer-step .task-item {
+  font-size: 12px;
+  color: var(--text-secondary);
+  display: flex;
+  gap: 6px;
+}
+
+.workflow-drawer-step .task-item .task-num {
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.workflow-drawer-step .task-item .task-title {
+  flex: 1;
+}
+
+.workflow-drawer-logs {
+  margin-top: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.workflow-drawer-logs .logs-title {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+}
+
+.workflow-drawer-logs .logs-list {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px 12px;
+}
+
+.workflow-drawer-ai {
+  margin-top: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.workflow-drawer-ai .ai-title {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+}
+
+.workflow-drawer-ai .ai-content {
+  padding: 12px 14px;
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+/* PRD 与任务 合并 tab */
+.prd-tasks-panel {
+  height: 100%;
+  min-height: 300px;
+  overflow: auto;
+  padding: 12px 16px 24px 16px;
+}
+
+.prd-tasks-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.prd-tasks-section {
+  margin-bottom: 24px;
+}
+
+.prd-tasks-section:last-child {
+  margin-bottom: 0;
+}
+
+.prd-tasks-section .section-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 12px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.tasks-preview-panel {
+  height: 100%;
+  min-height: 300px;
+  overflow: auto;
+  padding: 12px 16px 24px 16px;
+}
+
+.tasks-loading,
+.tasks-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 20px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.tasks-empty {
+  padding: 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+  text-align: center;
+}
+
+.tasks-empty .hint {
+  margin-top: 8px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+
+.tasks-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tasks-metadata {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.tasks-metadata .meta-project {
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.task-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 12px 14px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.task-card:hover {
+  border-color: rgba(0, 212, 255, 0.3);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.task-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.task-card-header .task-id {
+  font-weight: 700;
+  color: var(--accent-cyan);
+  font-size: 13px;
+}
+
+.task-card-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 4px;
+}
+
+.task-card-desc {
+  font-size: 12px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 4px;
+}
+
+.task-card-deps {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.task-card-details {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+.task-card-details summary {
+  cursor: pointer;
+  color: var(--text-secondary);
+}
+
+.task-card-details p {
+  margin: 6px 0 0 0;
+  padding: 8px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  line-height: 1.5;
 }
 
 .prd-preview-panel {
   height: 100%;
   min-height: 300px;
   overflow: auto;
-  padding: 12px;
+  padding: 12px 16px 24px 16px;
 }
 
 .prd-loading {
@@ -2893,6 +3806,8 @@ const particleStyle = (i) => {
 }
 
 .prd-empty, .dev-empty {
+  flex: 1;
+  min-height: 60px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2910,37 +3825,57 @@ const particleStyle = (i) => {
 }
 
 .dev-preview-panel {
-  height: 100%;
-  min-height: 400px;
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
 }
 
 .dev-iframe-wrap {
   flex: 1;
+  min-height: 600px;
   display: flex;
   flex-direction: column;
-  min-height: 0;
+  overflow: hidden;
 }
 
 .dev-url-bar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  padding: 8px 14px;
+  gap: 12px;
+  padding: 10px 14px;
   background: var(--bg-tertiary);
   border-bottom: 1px solid var(--border-subtle);
+  min-height: 44px;
+}
+
+.dev-url-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.dev-url-input :deep(.el-input__wrapper) {
+  background: var(--bg-card);
+  box-shadow: 0 0 0 1px var(--border-subtle);
   font-family: 'SF Mono', 'Menlo', monospace;
   font-size: 12px;
-  color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.dev-url-input :deep(.el-input__wrapper:hover),
+.dev-url-input :deep(.el-input__wrapper.is-focus) {
+  box-shadow: 0 0 0 1px var(--accent-cyan);
 }
 
 .dev-preview-iframe {
-  flex: 1;
+  flex: 1 1 0;
   width: 100%;
   min-height: 400px;
   border: none;
   background: white;
+  display: block;
 }
 
 /* ===== Animations ===== */
@@ -2957,36 +3892,121 @@ const particleStyle = (i) => {
 /* ===== Responsive ===== */
 @media (max-width: 768px) {
   .chat-page {
-    padding: 8px;
+    padding: 4px;
+    padding-top: env(safe-area-inset-top, 0);
   }
 
   .chat-container {
-    height: 94vh;
+    height: 100dvh;
+    height: 100svh;
+    max-height: -webkit-fill-available;
     border-radius: var(--radius-md);
   }
 
   .chat-header {
-    padding: 14px 18px;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+
+  .header-left {
+    flex: 1 1 100%;
+    order: 1;
+  }
+
+  .header-right {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    order: 2;
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .header-right .btn-ghost {
+    padding: 8px 12px !important;
+    font-size: 12px !important;
+    min-height: 40px;
+    min-width: 44px;
+  }
+
+  .header-right .btn-ghost :deep(.el-icon) {
+    margin-right: 4px;
   }
 
   .chat-title {
     font-size: 18px;
   }
 
+  .title-icon {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+  }
+
+  .chat-subtitle {
+    font-size: 12px;
+  }
+
   .chat-messages {
-    padding: 16px;
+    padding: 12px 16px 16px;
+  }
+
+  .welcome-message {
+    padding: 8px 16px 16px;
   }
 
   .welcome-title {
-    font-size: 36px;
+    font-size: 32px;
+    margin-bottom: 8px;
+  }
+
+  .welcome-desc {
+    font-size: 13px;
+    margin-bottom: 16px;
+    max-width: 100%;
   }
 
   .welcome-stats {
-    gap: 24px;
+    gap: 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .stat-item {
+    min-width: 0;
+    flex: 1 1 80px;
   }
 
   .stat-value {
-    font-size: 24px;
+    font-size: 20px;
+  }
+
+  .stat-label {
+    font-size: 10px;
+  }
+
+  .welcome-features {
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .feature-item {
+    min-width: 80px;
+    padding: 10px 14px;
+    font-size: 11px;
+    gap: 6px;
+  }
+
+  .feature-icon {
+    width: 32px;
+    height: 32px;
+  }
+
+  .feature-icon .el-icon {
+    font-size: 16px;
   }
 
   .message-content {
@@ -2994,7 +4014,8 @@ const particleStyle = (i) => {
   }
 
   .chat-input-area {
-    padding: 14px 16px;
+    padding: 12px 16px;
+    padding-bottom: calc(12px + env(safe-area-inset-bottom, 0));
   }
 
   .input-container {
@@ -3004,6 +4025,69 @@ const particleStyle = (i) => {
 
   .input-actions {
     justify-content: center;
+    gap: 12px;
+  }
+
+  .input-actions .el-button {
+    min-width: 48px;
+    min-height: 48px;
+  }
+}
+
+/* 小屏手机（<480px） */
+@media (max-width: 480px) {
+  .chat-page {
+    padding: 0;
+  }
+
+  .chat-container {
+    border-radius: 0;
+    border: none;
+  }
+
+  .chat-header {
+    padding: 10px 12px;
+  }
+
+  .header-right .btn-ghost {
+    padding: 6px 10px !important;
+    font-size: 11px !important;
+  }
+
+  .header-right .btn-ghost span:not(.el-icon) {
+    display: none;
+  }
+
+  .header-right .btn-ghost :deep(.el-icon) {
+    margin-right: 0;
+  }
+
+  .welcome-title {
+    font-size: 28px;
+  }
+
+  .welcome-stats {
+    gap: 12px;
+  }
+
+  .stat-value {
+    font-size: 18px;
+  }
+
+  .stat-label {
+    font-size: 9px;
+  }
+
+  .feature-item {
+    min-width: 70px;
+    padding: 8px 10px;
+    font-size: 10px;
+  }
+
+  /* 预览抽屉小屏全宽 */
+  .preview-drawer :deep(.el-drawer) {
+    width: 100% !important;
+    max-width: 100%;
   }
 }
 </style>

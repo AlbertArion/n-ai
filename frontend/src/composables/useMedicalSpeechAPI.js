@@ -44,7 +44,8 @@ export function useMedicalSpeechAPI() {
     
     try {
       const formData = new FormData()
-      formData.append('audio', audioBlob, 'recording.wav')
+      const filename = options.audioFilename || 'recording.wav'
+      formData.append('audio', audioBlob, filename)
       formData.append('options', JSON.stringify(options))
       
       const response = await api.post('/audio/transcribe', formData, {
@@ -124,6 +125,30 @@ export function useMedicalSpeechAPI() {
       return response
     } catch (err) {
       error.value = err.message || '获取PRD内容失败'
+      throw err
+    } finally {
+      loading.value = false
+    }
+  }
+
+  // 获取任务文件内容（tasks.json）
+  // 主接口走 /api (8081)，失败时 fallback 到 prd-monitor (3002)
+  const getTasksContent = async () => {
+    loading.value = true
+    error.value = null
+    
+    try {
+      const response = await api.get('/tasks')
+      return response
+    } catch (err) {
+      // 主后端可能未提供 /api/tasks（如未重启），尝试 prd-monitor
+      try {
+        const base = `${window.location.protocol}//${window.location.hostname}:3002`
+        const res = await fetch(`${base}/api/tasks`, { method: 'GET' })
+        const data = await res.json()
+        if (data?.success !== false) return data
+      } catch (_) {}
+      error.value = err.message || '获取任务文件失败'
       throw err
     } finally {
       loading.value = false
@@ -229,6 +254,7 @@ export function useMedicalSpeechAPI() {
     getAvailableVoices,
     sendVoiceToPRD,
     getPRDContent,
+    getTasksContent,
     clearPRD,
     getMedicalSpeechStats,
     getProcessingHistory,
