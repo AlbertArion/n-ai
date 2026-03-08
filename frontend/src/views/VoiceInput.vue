@@ -68,7 +68,58 @@
                 <span class="spinner-sm"></span>
                 <span>加载中...</span>
               </div>
-              <pre v-else-if="prdContent" class="prd-content">{{ prdContent }}</pre>
+              <div v-else-if="parsedPRD.length" class="prd-cards">
+                <div
+                  v-for="(block, idx) in parsedPRD"
+                  :key="idx"
+                  class="prd-card"
+                  :class="{ 'no-match': !block.matched }"
+                >
+                  <div class="prd-card-header">
+                    <span class="prd-time">
+                      <el-icon><Calendar /></el-icon>
+                      {{ block.time }}
+                    </span>
+                    <el-tag v-if="block.matched" type="success" size="small" class="prd-status-tag">已匹配</el-tag>
+                    <el-tag v-else type="warning" size="small" class="prd-status-tag">未匹配</el-tag>
+                  </div>
+                  <!-- 匹配项目信息 -->
+                  <div v-if="block.matched && block.project" class="prd-project-info">
+                    <div class="prd-project-name">{{ block.project.displayName }}</div>
+                    <div v-if="block.project.description" class="prd-project-desc">{{ block.project.description }}</div>
+                    <div class="prd-project-meta">
+                      <span class="meta-item">
+                        <el-icon><Aim /></el-icon> 匹配度 {{ block.classification?.confidence ?? 0 }}%
+                      </span>
+                      <span v-if="block.project.techStack?.length" class="meta-item">{{ block.project.techStack.join(', ') }}</span>
+                    </div>
+                  </div>
+                  <!-- 未匹配提示 -->
+                  <div v-else class="prd-no-match">
+                    <p class="no-match-reason">{{ block.noMatchReason }}</p>
+                    <p v-if="block.suggestion" class="no-match-suggestion">{{ block.suggestion }}</p>
+                    <div v-if="block.projectList?.length" class="prd-project-list">
+                      <span class="list-label">可用项目：</span>
+                      <div class="project-tags">
+                        <el-tag v-for="p in block.projectList" :key="p.name" size="small" class="project-tag">{{ p.displayName }}</el-tag>
+                      </div>
+                    </div>
+                  </div>
+                  <!-- 需求内容 -->
+                  <div class="prd-requirement">
+                    <div class="requirement-label">需求内容</div>
+                    <div class="requirement-text">{{ block.requirement }}</div>
+                  </div>
+                  <!-- 分类详情 -->
+                  <div v-if="block.classification" class="prd-classification">
+                    <span>匹配度 {{ block.classification.confidence }}%</span>
+                    <span> · {{ block.classification.reason }}</span>
+                  </div>
+                </div>
+              </div>
+              <div v-else-if="prdContent" class="prd-fallback">
+                <pre class="prd-content">{{ prdContent }}</pre>
+              </div>
               <div v-else class="prd-empty">
                 <p>暂无 PRD 内容</p>
                 <p class="hint">工作流完成后点击「PRD处理完成」可预览</p>
@@ -231,7 +282,6 @@
                         {{ lg.message }}
                         <template v-if="isPRDCompleteLog(lg.message)">
                           <el-icon class="open-icon"><View /></el-icon>
-                          · 点击预览
                         </template>
                       </span>
                     </div>
@@ -406,6 +456,8 @@ import {
   Cpu,
   Tools,
   FirstAidKit,
+  Calendar,
+  Aim,
   Connection,
   Check,
   Timer,
@@ -458,6 +510,104 @@ const previewDrawerTab = ref('prd')
 const prdContent = ref('')
 const prdLoading = ref(false)
 let mediaRecorder = null
+
+/** 解析 PRD 原始文本为结构化卡片数据 */
+function parsePRDContent(raw) {
+  if (!raw || typeof raw !== 'string') return []
+  const blocks = raw.split(/\n={2,}\s*\n/m).filter(B => B.trim())
+  const result = []
+  for (const block of blocks) {
+    const lines = block.split('\n').map(l => l.trim()).filter(Boolean)
+    if (lines.length < 2) continue
+    let time = ''
+    let project = null
+    let noMatchReason = ''
+    let suggestion = ''
+    let projectList = []
+    let requirement = ''
+    let classification = null
+    let inReqContent = false
+    let reqLines = []
+    let inClassContent = false
+    let inProjectList = false
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i]
+      if (/^📅\s*需求时间:\s*(.+)/.test(line)) {
+        time = RegExp.$1.trim()
+      } else if (/^🎯\s*匹配项目:\s*(.+)/.test(line)) {
+        project = { displayName: RegExp.$1.trim(), name: '', description: '', techStack: [] }
+      } else if (project && /^📁\s*项目名称:\s*(.+)/.test(line)) {
+        project.name = RegExp.$1.trim()
+      } else if (project && /^📝\s*项目描述:\s*(.+)/.test(line)) {
+        project.description = RegExp.$1.trim()
+      } else if (project && /^🎯\s*匹配度:\s*([\d.]+)%/.test(line)) {
+        if (!classification) classification = { confidence: '', reason: '', recommendedProject: '' }
+        classification.confidence = RegExp.$1
+      } else if (project && /^🛠️\s*技术栈:\s*(.+)/.test(line)) {
+        project.techStack = RegExp.$1.split(',').map(s => s.trim()).filter(Boolean)
+      } else if (/^❓\s*未找到匹配项目/.test(line)) {
+        noMatchReason = '未找到匹配项目'
+      } else if (/^🔍\s*匹配原因:\s*(.+)/.test(line)) {
+        if (!classification) classification = { confidence: '0', reason: '', recommendedProject: '' }
+        classification.reason = RegExp.$1.trim()
+      } else if (/^💡\s*建议:\s*(.+)/.test(line)) {
+        suggestion = RegExp.$1.trim()
+      } else if (/^📋\s*可用项目列表:/.test(line)) {
+        inProjectList = true
+        inReqContent = false
+        inClassContent = false
+      } else if (inProjectList && /^-\s*(.+?)\s*\(([^)]+)\)\s*$/.test(line)) {
+        projectList.push({ displayName: RegExp.$1.trim(), name: RegExp.$2.trim() })
+      } else if (/^📋\s*需求内容:/.test(line)) {
+        inProjectList = false
+        inReqContent = true
+        inClassContent = false
+        reqLines = []
+      } else if (/^-{2,}/.test(line) && inReqContent) {
+        // 分隔线，忽略
+      } else if (inReqContent && /^📊\s*分类详情:/.test(line)) {
+        inReqContent = false
+        inClassContent = true
+      } else if (inReqContent) {
+        reqLines.push(line)
+      } else if (/^📊\s*分类详情:/.test(line)) {
+        inClassContent = true
+      } else if (inClassContent) {
+        if (/^匹配度:\s*([\d.]+)%/.test(line)) {
+          if (!classification) classification = { confidence: '', reason: '', recommendedProject: '' }
+          classification.confidence = RegExp.$1
+        } else if (/^匹配原因:\s*(.+)/.test(line) && classification) {
+          classification.reason = RegExp.$1.trim()
+        } else if (/^推荐项目:\s*(.+)/.test(line) && classification) {
+          classification.recommendedProject = RegExp.$1.trim()
+        }
+      }
+    }
+    requirement = reqLines.join('\n').trim()
+    if (project && classification && !classification.confidence && /匹配度:\s*([\d.]+)%/.test(block)) {
+      const m = block.match(/匹配度:\s*([\d.]+)%/)
+      if (m) {
+        if (!classification) classification = { confidence: '', reason: '', recommendedProject: '' }
+        classification.confidence = m[1]
+      }
+    }
+    if (time || requirement || project || noMatchReason || projectList.length) {
+      result.push({
+        time,
+        matched: !!project,
+        project,
+        noMatchReason: noMatchReason || classification?.reason,
+        suggestion,
+        projectList,
+        requirement,
+        classification
+      })
+    }
+  }
+  return result
+}
+
+const parsedPRD = computed(() => parsePRDContent(prdContent.value))
 let speechRecognition = null
 
 const STORAGE_KEY = 'niuma_chat_conversations'
@@ -2536,6 +2686,10 @@ const particleStyle = (i) => {
   overflow: hidden;
 }
 
+.preview-tabs :deep(.el-tabs__header) {
+  padding-left: 16px;
+}
+
 .preview-tabs :deep(.el-tabs__content) {
   flex: 1;
   overflow: hidden;
@@ -2550,6 +2704,7 @@ const particleStyle = (i) => {
   height: 100%;
   min-height: 300px;
   overflow: auto;
+  padding: 12px;
 }
 
 .prd-loading {
@@ -2559,6 +2714,171 @@ const particleStyle = (i) => {
   padding: 24px;
   color: var(--text-muted);
   font-size: 14px;
+}
+
+/* PRD 卡片式布局 */
+.prd-cards {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.prd-card {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.prd-card:hover {
+  border-color: rgba(0, 212, 255, 0.3);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.prd-card.no-match {
+  border-left: 3px solid var(--accent-amber);
+}
+
+.prd-card:not(.no-match) {
+  border-left: 3px solid var(--accent-emerald);
+}
+
+.prd-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.prd-time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.prd-time .el-icon {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.prd-status-tag {
+  font-weight: 500;
+}
+
+.prd-project-info {
+  padding: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.prd-project-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 6px;
+}
+
+.prd-project-desc {
+  font-size: 13px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 10px;
+}
+
+.prd-project-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.prd-project-meta .meta-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.prd-project-meta .el-icon {
+  font-size: 12px;
+  color: var(--accent-cyan);
+}
+
+.prd-no-match {
+  padding: 16px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.no-match-reason {
+  font-size: 14px;
+  color: var(--accent-amber);
+  margin: 0 0 8px 0;
+  font-weight: 500;
+}
+
+.no-match-suggestion {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin: 0 0 12px 0;
+  line-height: 1.5;
+}
+
+.prd-project-list {
+  margin-top: 12px;
+}
+
+.prd-project-list .list-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-right: 8px;
+}
+
+.project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.project-tag {
+  font-size: 11px;
+}
+
+.prd-requirement {
+  padding: 16px;
+}
+
+.requirement-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  margin-bottom: 8px;
+}
+
+.requirement-text {
+  font-size: 14px;
+  color: var(--text-primary);
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.prd-classification {
+  padding: 10px 16px;
+  font-size: 12px;
+  color: var(--text-muted);
+  background: var(--bg-tertiary);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.prd-fallback {
+  padding: 16px;
 }
 
 .prd-content {

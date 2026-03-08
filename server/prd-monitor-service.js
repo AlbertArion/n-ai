@@ -297,6 +297,31 @@ class PRDMonitorService {
             const confidence = (classification.confidence * 100).toFixed(1);
             this.broadcastProgress('classify_project', 'completed', `匹配项目: ${projectName} (${confidence}%)`);
 
+            // 未匹配到项目时，结束流程并返回结果，不执行后续编码
+            if (!classification.matchedProject) {
+                log('info', '未找到匹配项目，停止后续编码流程');
+                this.broadcastProgress('done', 'completed', `未匹配到项目 (${confidence}%)，已结束`);
+                this.broadcastToClients({
+                    type: 'processing_complete',
+                    result: {
+                        success: true,
+                        analysis,
+                        classification,
+                        noMatch: true,
+                        message: '未找到匹配项目，请检查需求描述或联系开发团队确认项目归属',
+                        timestamp: new Date().toISOString()
+                    }
+                });
+                log('info', 'PRD处理完成（未匹配项目，已提前结束）');
+                return {
+                    success: true,
+                    analysis,
+                    classification,
+                    noMatch: true,
+                    message: '未找到匹配项目，已结束'
+                };
+            }
+
             // 3. 生成任务（只基于最新需求）
             this.broadcastProgress('generate_tasks', 'running', '正在拆解需求为开发任务...');
             const taskResult = await this.generateTasks(latestContent, analysis, classification);
