@@ -315,7 +315,7 @@ class PRDMonitorService {
 
             // 2. 项目分类（规则 + 大模型语义）
             this.broadcastProgress('classify_project', 'running', '正在匹配目标项目...');
-            const classification = await this.projectClassifier.classifyRequirement(latestContent);
+            let classification = await this.projectClassifier.classifyRequirement(latestContent);
             const projectName = classification.matchedProject?.displayName || '未匹配';
             const confidence = (classification.confidence * 100).toFixed(1);
             this.broadcastProgress('classify_project', 'completed', `匹配项目: ${projectName} (${confidence}%)`);
