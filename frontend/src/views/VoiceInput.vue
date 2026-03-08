@@ -1,29 +1,102 @@
 <template>
   <div class="chat-page">
-    <!-- 侧边栏抽屉 -->
-    <el-drawer v-model="sidebarVisible" title="语音识别记录" direction="ltr" size="300px" :with-header="true">
+    <!-- 背景粒子效果 -->
+    <div class="bg-particles">
+      <div class="particle" v-for="i in 20" :key="i" :style="particleStyle(i)"></div>
+    </div>
+
+    <!-- 侧边栏抽屉：不同对话会话列表 -->
+    <el-drawer v-model="sidebarVisible" direction="ltr" size="320px" :with-header="false">
       <div class="sidebar-content">
         <div class="sidebar-header">
-          <h3>语音识别记录 ({{ chatHistory.length }})</h3>
-          <el-button size="small" type="danger" @click="clearChatHistory" icon="Delete">
-            清空记录
+          <div class="sidebar-header-left">
+            <h3>历史对话 <span class="count-badge">{{ conversations.length }}</span></h3>
+            <el-button size="small" @click="clearAllConversations" class="btn-ghost-danger">
+              <el-icon><Delete /></el-icon>
+              清空
+            </el-button>
+          </div>
+          <el-button size="small" text class="sidebar-close" @click="sidebarVisible = false">
+            <el-icon><Close /></el-icon>
           </el-button>
         </div>
         <div class="sidebar-chat-list">
-          <div v-if="chatHistory.length === 0" class="chat-empty">
-            <p>暂无语音识别记录</p>
+          <div v-if="conversations.length === 0" class="chat-empty">
+            <div class="empty-icon">💬</div>
+            <p>暂无对话</p>
           </div>
-          <div v-for="(item, index) in chatHistory" :key="index" class="sidebar-chat-item"
-            @click="selectChatItem(item)">
-            <div class="chat-time">{{ formatChatTime(item.timestamp) }}</div>
-            <div class="chat-content">
-              <div class="chat-text">{{ item.text }}</div>
-              <div v-if="item.confidence" class="chat-confidence">
-                置信度: {{ (item.confidence * 100).toFixed(1) }}%
+          <div
+            v-for="conv in conversations"
+            :key="conv.id"
+            class="sidebar-chat-item"
+            :class="{ active: currentConversationId === conv.id }"
+            @click="selectConversation(conv.id)"
+          >
+            <div class="chat-item-main">
+              <div class="chat-content">
+                <div class="chat-text">{{ conv.title }}</div>
               </div>
+              <div class="chat-time">{{ formatConversationTime(conv.createdAt) }}</div>
             </div>
+            <el-button
+              type="danger"
+              link
+              size="small"
+              class="chat-item-delete"
+              @click.stop="deleteConversation(conv.id)"
+            >
+              <el-icon><Delete /></el-icon>
+            </el-button>
           </div>
         </div>
+      </div>
+    </el-drawer>
+
+    <!-- 右侧预览抽屉：PRD 文件 + 开发服务器 -->
+    <el-drawer
+      v-model="previewDrawerVisible"
+      title="预览"
+      direction="rtl"
+      size="45%"
+      class="preview-drawer"
+    >
+      <div class="preview-drawer-content">
+        <el-tabs v-model="previewDrawerTab" class="preview-tabs">
+          <el-tab-pane label="PRD 文件" name="prd">
+            <div class="prd-preview-panel">
+              <div v-if="prdLoading" class="prd-loading">
+                <span class="spinner-sm"></span>
+                <span>加载中...</span>
+              </div>
+              <pre v-else-if="prdContent" class="prd-content">{{ prdContent }}</pre>
+              <div v-else class="prd-empty">
+                <p>暂无 PRD 内容</p>
+                <p class="hint">工作流完成后点击「PRD处理完成」可预览</p>
+              </div>
+            </div>
+          </el-tab-pane>
+          <el-tab-pane label="运行预览" name="dev">
+            <div class="dev-preview-panel">
+              <div v-if="!currentDevServer?.url" class="dev-empty">
+                <p>开发服务器未就绪</p>
+                <p class="hint">工作流完成后将在此处展示运行预览</p>
+              </div>
+              <div v-else class="dev-iframe-wrap">
+                <div class="dev-url-bar">
+                  <span>{{ currentDevServer.url }}</span>
+                  <el-button size="small" link @click="openInBrowser(currentDevServer.url)">
+                    新窗口打开
+                  </el-button>
+                </div>
+                <iframe
+                  :src="currentDevServer.url"
+                  class="dev-preview-iframe"
+                  sandbox="allow-scripts allow-same-origin allow-popups allow-forms"
+                />
+              </div>
+            </div>
+          </el-tab-pane>
+        </el-tabs>
       </div>
     </el-drawer>
 
@@ -33,13 +106,27 @@
       <div class="chat-header">
         <div class="header-left">
           <h1 class="chat-title">
-            🤖 N AI 助手
+            <span class="title-icon">N</span>
+            <span class="gradient-text">AI 助手</span>
           </h1>
-          <p class="chat-subtitle">与AI助手进行语音对话，自动生成PRD文档</p>
+          <p class="chat-subtitle">语音驱动 · 智能编码 · 实时反馈</p>
         </div>
         <div class="header-right">
-          <el-button type="primary" @click="sidebarVisible = true" icon="Menu">
-            语音记录
+          <el-button
+            v-if="currentDevServer?.url"
+            @click="openDevPreview"
+            class="btn-ghost"
+          >
+            <el-icon><Monitor /></el-icon>
+            预览
+          </el-button>
+          <el-button @click="startNewConversation" class="btn-ghost">
+            <el-icon><DocumentAdd /></el-icon>
+            新建对话
+          </el-button>
+          <el-button @click="sidebarVisible = true" class="btn-ghost">
+            <el-icon><ChatDotRound /></el-icon>
+            历史对话
           </el-button>
         </div>
       </div>
@@ -48,32 +135,56 @@
       <div class="chat-messages" ref="chatMessagesRef">
         <div v-if="messages.length === 0" class="welcome-message">
           <div class="welcome-content">
-            <h2>👋 欢迎使用 N AI 助手</h2>
-            <p>点击下方录音按钮开始与AI对话，您的语音将自动转换为文字并发送给AI处理</p>
+            <div class="welcome-badge">N AI ASSISTANT</div>
+            <h2 class="welcome-title">
+              <span class="gradient-text-hero">敢用</span><br>
+              <span class="gradient-text-hero">敢想</span>
+            </h2>
+            <p class="welcome-desc">探索 AI 驱动的研发新范式，重新定义软件工程的边界</p>
+            <div class="welcome-stats">
+              <div class="stat-item">
+                <span class="stat-value cyan">10×</span>
+                <span class="stat-label">开发提速</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value green">60%</span>
+                <span class="stat-label">Bug 减少</span>
+              </div>
+              <div class="stat-item">
+                <span class="stat-value purple">3×</span>
+                <span class="stat-label">代码覆盖率提升</span>
+              </div>
+            </div>
             <div class="welcome-features">
               <div class="feature-item">
-                <el-icon>
-                  <Microphone />
-                </el-icon>
+                <div class="feature-icon">
+                  <el-icon><Microphone /></el-icon>
+                </div>
                 <span>语音输入</span>
               </div>
               <div class="feature-item">
-                <el-icon>
-                  <Document />
-                </el-icon>
+                <div class="feature-icon">
+                  <el-icon><Document /></el-icon>
+                </div>
                 <span>自动生成PRD</span>
               </div>
               <div class="feature-item">
-                <el-icon>
-                  <Connection />
-                </el-icon>
+                <div class="feature-icon">
+                  <el-icon><Connection /></el-icon>
+                </div>
                 <span>实时进度反馈</span>
               </div>
             </div>
           </div>
         </div>
 
-        <div v-for="(message, index) in messages" :key="index" class="message-item" :class="message.type">
+        <div
+          v-for="(message, index) in messages"
+          :key="index"
+          class="message-item"
+          :class="[message.type === 'workflow' ? 'ai' : message.type]"
+          :data-message-index="index"
+        >
           <div class="message-avatar">
             <el-avatar :size="40" :icon="message.type === 'user' ? 'User' : 'Cpu'" />
           </div>
@@ -82,7 +193,96 @@
               <span class="message-sender">{{ message.type === 'user' ? '您' : 'N AI' }}</span>
               <span class="message-time">{{ formatChatTime(message.timestamp) }}</span>
             </div>
-            <div class="message-text">
+
+            <!-- 工作流类型消息 -->
+            <div v-if="message.type === 'workflow'" class="message-text">
+              <div class="workflow-inline-panel">
+                <div class="workflow-inline-title">🔄 需求处理工作流</div>
+                <div class="workflow-steps">
+                  <div v-for="step in message.steps" :key="step.id" class="workflow-step" :class="step.status">
+                    <div class="step-icon">
+                      <span v-if="step.status === 'completed'" class="icon-done">✅</span>
+                      <span v-else-if="step.status === 'running'" class="icon-running"><span class="spinner-sm"></span></span>
+                      <span v-else-if="step.status === 'error'" class="icon-error">❌</span>
+                      <span v-else class="icon-pending">⏳</span>
+                    </div>
+                    <div class="step-content">
+                      <div class="step-label">{{ step.label }}</div>
+                      <div class="step-message">{{ step.message }}</div>
+                    </div>
+                  </div>
+                </div>
+                <!-- 后台日志 -->
+                <div v-if="message.logs && message.logs.length > 0" class="workflow-logs">
+                  <div class="workflow-logs-toggle" @click="message.logsExpanded = !message.logsExpanded">
+                    <span>📋 服务器日志 ({{ message.logs.length }})</span>
+                    <span>{{ message.logsExpanded ? '▲' : '▼' }}</span>
+                  </div>
+                  <div v-if="message.logsExpanded" class="workflow-logs-content">
+                    <div
+                      v-for="(lg, lgIdx) in message.logs"
+                      :key="lgIdx"
+                      class="wf-log-item"
+                      :class="[lg.level, { 'clickable': isPRDCompleteLog(lg.message) }]"
+                      @click="isPRDCompleteLog(lg.message) && openPRDPreview()"
+                    >
+                      <span class="wf-log-time">{{ formatLogTime(lg.timestamp) }}</span>
+                      <span class="wf-log-msg">
+                        {{ lg.message }}
+                        <template v-if="isPRDCompleteLog(lg.message)">
+                          <el-icon class="open-icon"><View /></el-icon>
+                          · 点击预览
+                        </template>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <!-- AI 实时输出 -->
+                <div v-if="message.aiOutput" class="workflow-ai-output">
+                  <div class="ai-output-header">🤖 AI 实时输出</div>
+                  <pre class="ai-output-content">{{ message.aiOutput }}</pre>
+                </div>
+                <!-- 项目预览区域 -->
+                <div v-if="message.devServer" class="dev-server-panel">
+                  <div class="dev-server-header">
+                    <span class="dev-server-title">🖥️ {{ message.devServer.projectName || '项目' }} 预览</span>
+                    <div class="dev-server-actions">
+                      <el-button v-if="!message.devServer.running" size="small" type="success" @click="startDevServer">
+                        ▶ 启动
+                      </el-button>
+                      <el-button v-else size="small" type="danger" @click="stopDevServer">
+                        ⏹ 停止
+                      </el-button>
+                      <el-button
+                        v-if="message.devServer.url"
+                        size="small"
+                        type="primary"
+                        @click="openDevPreview()"
+                      >
+                        📂 在右侧打开预览
+                      </el-button>
+                      <el-button v-if="message.devServer.url" size="small" link @click="openInBrowser(message.devServer.url)">
+                        新窗口打开
+                      </el-button>
+                    </div>
+                  </div>
+                  <div v-if="message.devServer.running && !message.devServer.url" class="dev-server-loading">
+                    <span class="spinner-sm"></span>
+                    <span>开发服务器启动中...</span>
+                  </div>
+                  <div v-if="message.devServer.output" class="dev-server-output">
+                    <div class="dev-output-toggle" @click="message.devServer.outputExpanded = !message.devServer.outputExpanded">
+                      <span>📋 服务器输出</span>
+                      <span>{{ message.devServer.outputExpanded ? '▲' : '▼' }}</span>
+                    </div>
+                    <pre v-if="message.devServer.outputExpanded" class="dev-output-content">{{ message.devServer.output }}</pre>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 普通消息 -->
+            <div v-else class="message-text">
               <div v-if="message.audioUrl" class="audio-message">
                 <audio :src="message.audioUrl" controls class="message-audio"></audio>
                 <div class="audio-transcription">
@@ -117,13 +317,13 @@
                 </div>
               </div>
               
-              <!-- 医疗术语显示 -->
+              <!-- 专业术语显示 -->
               <div v-if="message.medicalTerms && message.medicalTerms.length > 0" class="medical-terms">
                 <div class="terms-header">
                   <el-icon>
                     <FirstAidKit />
                   </el-icon>
-                  <span>识别到的医疗术语</span>
+                  <span>识别到的专业术语</span>
                 </div>
                 <div class="terms-list">
                   <el-tag v-for="term in message.medicalTerms" :key="term" size="small" type="success">
@@ -191,6 +391,7 @@
             <Timer />
           </el-icon>
           <span>正在录音... {{ formatTime(recordingTime) }}</span>
+          <span v-if="interimTranscript" class="interim-text">{{ interimTranscript }}</span>
         </div>
       </div>
     </div>
@@ -199,7 +400,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted, computed, nextTick } from 'vue'
+import { ref, watch, onMounted, onUnmounted, computed, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import {
   Cpu,
@@ -211,10 +412,13 @@ import {
   VideoPlay,
   VideoPause,
   Delete,
+  Close,
   ChatDotRound,
   Microphone,
   Document,
-  Monitor
+  DocumentAdd,
+  Monitor,
+  View
 } from '@element-plus/icons-vue'
 import { useSpeechStore } from '@/stores/speech'
 import { useMedicalSpeechAPI } from '@/composables/useMedicalSpeechAPI'
@@ -225,7 +429,8 @@ const {
   uploadAudioForTranscription,
   textToSpeech,
   getAvailableVoices,
-  sendVoiceToPRD
+  sendVoiceToPRD,
+  getPRDContent
 } = useMedicalSpeechAPI()
 
 const isRecording = ref(false)
@@ -243,10 +448,132 @@ const selectedVoice = ref('zh-CN-XiaoxiaoNeural')
 const ttsSpeed = ref(1.0)
 const currentAudio = ref(null)
 const chatHistory = ref([])
-const messages = ref([])
+const conversations = ref([])
+const currentConversationId = ref(null)
 const sidebarVisible = ref(false)
 const chatMessagesRef = ref(null)
+const interimTranscript = ref('')
+const previewDrawerVisible = ref(false)
+const previewDrawerTab = ref('prd')
+const prdContent = ref('')
+const prdLoading = ref(false)
 let mediaRecorder = null
+let speechRecognition = null
+
+const STORAGE_KEY = 'niuma_chat_conversations'
+const STORAGE_KEY_LEGACY = 'niuma_chat_messages'
+
+const currentConversation = computed(() =>
+  conversations.value.find(c => c.id === currentConversationId.value)
+)
+
+const messages = computed(() => currentConversation.value?.messages ?? [])
+
+const getActiveMessages = () => currentConversation.value?.messages ?? null
+
+const createNewConversation = (title = '新对话') => {
+  const id = 'conv_' + Date.now()
+  const conv = {
+    id,
+    title: title.slice(0, 40) + (title.length > 40 ? '...' : ''),
+    messages: [],
+    createdAt: new Date()
+  }
+  conversations.value.push(conv)
+  currentConversationId.value = id
+  return conv
+}
+
+const ensureActiveConversation = (firstMessageTitle) => {
+  if (currentConversationId.value) return getActiveMessages()
+  createNewConversation(firstMessageTitle || '新对话')
+  return getActiveMessages()
+}
+
+const saveToStorage = () => {
+  try {
+    const data = {
+      conversations: conversations.value.map(c => ({
+        ...c,
+        messages: c.messages.map(msg => ({
+          ...msg,
+          timestamp: msg.timestamp instanceof Date ? msg.timestamp.toISOString() : msg.timestamp
+        })),
+        createdAt: c.createdAt instanceof Date ? c.createdAt.toISOString() : c.createdAt
+      })),
+      currentId: currentConversationId.value
+    }
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+  } catch (e) {
+    console.warn('保存对话记录失败:', e)
+  }
+}
+
+const loadFromStorage = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) {
+      const data = JSON.parse(raw)
+      if (data.conversations && Array.isArray(data.conversations)) {
+        conversations.value = data.conversations.map(c => ({
+          ...c,
+          messages: (c.messages || []).map(msg => ({
+            ...msg,
+            timestamp: new Date(msg.timestamp)
+          })),
+          createdAt: new Date(c.createdAt)
+        }))
+        if (data.currentId && conversations.value.some(c => c.id === data.currentId)) {
+          currentConversationId.value = data.currentId
+        } else if (conversations.value.length > 0) {
+          currentConversationId.value = conversations.value[0].id
+        }
+      }
+    }
+    // 迁移旧版扁平消息数据
+    const legacyRaw = localStorage.getItem(STORAGE_KEY_LEGACY)
+    if (legacyRaw && conversations.value.length === 0) {
+      try {
+        const parsed = JSON.parse(legacyRaw)
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const msgs = parsed.map(m => ({
+            ...m,
+            timestamp: new Date(m.timestamp)
+          }))
+          const title = msgs.find(m => m.text && m.type === 'user')?.text?.slice(0, 40) || '历史对话'
+          conversations.value = [{
+            id: 'conv_migrated',
+            title: title + (title.length >= 40 ? '...' : ''),
+            messages: msgs,
+            createdAt: new Date(msgs[0]?.timestamp || Date.now())
+          }]
+          currentConversationId.value = 'conv_migrated'
+          saveToStorage()
+          localStorage.removeItem(STORAGE_KEY_LEGACY)
+        }
+      } catch (_) {}
+    }
+  } catch (e) {
+    console.warn('加载对话记录失败:', e)
+  }
+}
+
+watch([conversations, currentConversationId], saveToStorage, { deep: true })
+
+// 工作流进度 - 嵌入到 messages 聊天流中
+let workflowWs = null
+let currentWorkflowMsg = null
+
+const STEP_LABELS = {
+  extract_requirement: '📋 提取最新需求',
+  analyze_prd: '🔍 分析需求内容',
+  classify_project: '🎯 匹配目标项目',
+  generate_tasks: '📝 AI 拆解任务',
+  ai_coding: '🤖 AI 代码生成',
+  dev_server: '🖥️ 启动开发服务器',
+  done: '✅ 全部完成',
+  error: '❌ 处理出错'
+}
 
 // 计算属性
 const recordingHint = computed(() => {
@@ -256,19 +583,242 @@ const recordingHint = computed(() => {
   return '点击录音按钮开始'
 })
 
+const currentDevServer = computed(() => {
+  const wf = findWorkflowMsgWithDevServer()
+  return wf?.devServer || null
+})
+
+// 工作流 WebSocket 连接
+const connectWorkflowWs = () => {
+  const wsUrl = `ws://${window.location.hostname}:4001`
+  workflowWs = new WebSocket(wsUrl)
+
+  workflowWs.onmessage = (event) => {
+    try {
+      const data = JSON.parse(event.data)
+
+      if (data.type === 'workflow_progress') {
+        handleWorkflowProgress(data)
+      } else if (data.type === 'workflow_log') {
+        handleWorkflowLog(data)
+      } else if (data.type === 'workflow_ai_output') {
+        if (currentWorkflowMsg) {
+          currentWorkflowMsg.aiOutput += data.text
+        }
+        scrollToBottom()
+      } else if (data.type === 'processing_complete') {
+        currentWorkflowMsg = null
+      } else if (data.type === 'dev_server_starting') {
+        handleDevServerStarting(data)
+      } else if (data.type === 'dev_server_ready') {
+        handleDevServerReady(data)
+      } else if (data.type === 'dev_server_output') {
+        handleDevServerOutput(data)
+      } else if (data.type === 'dev_server_stopped') {
+        handleDevServerStopped()
+      }
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  workflowWs.onclose = () => {
+    setTimeout(connectWorkflowWs, 3000)
+  }
+
+  workflowWs.onerror = () => {
+    workflowWs?.close()
+  }
+}
+
+const ensureWorkflowMessage = () => {
+  if (!currentWorkflowMsg) {
+    const msgs = ensureActiveConversation('工作流处理')
+    if (!msgs) return null
+    const raw = {
+      type: 'workflow',
+      timestamp: new Date(),
+      steps: [],
+      logs: [],
+      logsExpanded: false,
+      aiOutput: ''
+    }
+    msgs.push(raw)
+    currentWorkflowMsg = msgs[msgs.length - 1]
+    scrollToBottom()
+  }
+  return currentWorkflowMsg
+}
+
+const handleWorkflowProgress = (data) => {
+  const { step, status, message } = data
+  const wf = ensureWorkflowMessage()
+  const existing = wf.steps.find(s => s.id === step)
+
+  if (step === 'done' || step === 'error') {
+    if (!existing) {
+      wf.steps.push({
+        id: step,
+        label: STEP_LABELS[step] || step,
+        status,
+        message
+      })
+    }
+    currentWorkflowMsg = null
+    scrollToBottom()
+    return
+  }
+
+  if (existing) {
+    existing.status = status
+    existing.message = message
+  } else {
+    wf.steps.push({
+      id: step,
+      label: STEP_LABELS[step] || step,
+      status,
+      message
+    })
+  }
+  scrollToBottom()
+}
+
+const handleWorkflowLog = (data) => {
+  const wf = ensureWorkflowMessage()
+  wf.logs.push({
+    level: data.level,
+    message: data.message,
+    timestamp: data.timestamp
+  })
+  scrollToBottom()
+}
+
+const findLatestWorkflowMsg = () => {
+  const msgs = getActiveMessages()
+  if (!msgs) return null
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].type === 'workflow') return msgs[i]
+  }
+  return null
+}
+
+const findWorkflowMsgWithDevServer = () => {
+  const msgs = getActiveMessages()
+  if (!msgs) return null
+  for (let i = msgs.length - 1; i >= 0; i--) {
+    if (msgs[i].type === 'workflow' && msgs[i].devServer) return msgs[i]
+  }
+  return null
+}
+
+const handleDevServerStarting = (data) => {
+  const wf = findLatestWorkflowMsg() || ensureWorkflowMessage()
+  wf.devServer = {
+    running: true,
+    url: '',
+    port: data.port,
+    projectName: data.projectName,
+    output: '',
+    outputExpanded: false
+  }
+  scrollToBottom()
+}
+
+const handleDevServerReady = (data) => {
+  const wf = findWorkflowMsgWithDevServer()
+  if (wf) {
+    wf.devServer.url = data.url
+  }
+  scrollToBottom()
+}
+
+const handleDevServerOutput = (data) => {
+  const wf = findWorkflowMsgWithDevServer()
+  if (wf) {
+    wf.devServer.output += data.text
+  }
+}
+
+const handleDevServerStopped = () => {
+  const wf = findWorkflowMsgWithDevServer()
+  if (wf) {
+    wf.devServer.running = false
+    wf.devServer.url = ''
+  }
+}
+
+const startDevServer = async () => {
+  try {
+    await fetch('http://localhost:3002/api/aicoder/start-dev-server', { method: 'POST' })
+  } catch (e) {
+    ElMessage.error('启动开发服务器失败')
+  }
+}
+
+const stopDevServer = async () => {
+  try {
+    await fetch('http://localhost:3002/api/aicoder/stop-dev-server', { method: 'POST' })
+  } catch (e) {
+    ElMessage.error('停止开发服务器失败')
+  }
+}
+
+const openInBrowser = (url) => {
+  window.open(url, '_blank')
+}
+
+const isPRDCompleteLog = (msg) => {
+  return typeof msg === 'string' && msg.includes('PRD处理完成')
+}
+
+const openPRDPreview = async () => {
+  previewDrawerVisible.value = true
+  previewDrawerTab.value = 'prd'
+  prdLoading.value = true
+  prdContent.value = ''
+  try {
+    const res = await getPRDContent()
+    if (res?.success && res.content) {
+      prdContent.value = res.content
+    }
+  } catch (e) {
+    ElMessage.error('获取 PRD 内容失败')
+    prdContent.value = ''
+  } finally {
+    prdLoading.value = false
+  }
+}
+
+const openDevPreview = () => {
+  previewDrawerVisible.value = true
+  previewDrawerTab.value = 'dev'
+}
+
 // 生命周期
 onMounted(async () => {
+  loadFromStorage()
   await loadAvailableVoices()
   detectEnvironment()
+  connectWorkflowWs()
+  nextTick(() => scrollToBottom())
 })
 
 onUnmounted(() => {
   stopRecording()
   stopTTS()
+  if (speechRecognition) {
+    speechRecognition.abort()
+    speechRecognition = null
+  }
   if (currentAudio.value) {
     currentAudio.value.pause()
     currentAudio.value = null
   }
+  if (workflowWs) {
+    workflowWs.close()
+    workflowWs = null
+  }
+  currentWorkflowMsg = null
 })
 
 // 方法
@@ -311,58 +861,96 @@ const toggleRecording = () => {
 
 const startRecording = async () => {
   try {
-    // 首先检查浏览器是否支持getUserMedia
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
+    if (!SpeechRecognition) {
+      ElMessage.error('当前浏览器不支持语音识别，请使用 Chrome 或 Edge')
+      return
+    }
+
+    // 先请求麦克风权限
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       throw new Error('浏览器不支持麦克风访问')
     }
 
-    // 检查麦克风权限状态
     const permissionStatus = await navigator.permissions.query({ name: 'microphone' })
-
     if (permissionStatus.state === 'denied') {
       ElMessage.error('麦克风权限被拒绝，请在浏览器设置中允许麦克风访问')
       return
     }
 
-    const stream = await navigator.mediaDevices.getUserMedia({
-      audio: {
-        echoCancellation: true,
-        noiseSuppression: true,
-        autoGainControl: true
+    // 初始化 SpeechRecognition
+    speechRecognition = new SpeechRecognition()
+    speechRecognition.lang = 'zh-CN'
+    speechRecognition.continuous = true
+    speechRecognition.interimResults = true
+    speechRecognition.maxAlternatives = 1
+
+    let finalTranscript = ''
+
+    speechRecognition.onresult = (event) => {
+      let interim = ''
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript
+        } else {
+          interim += transcript
+        }
       }
-    })
-
-    mediaRecorder = new MediaRecorder(stream, {
-      mimeType: 'audio/webm;codecs=opus'
-    })
-
-    const chunks = []
-
-    mediaRecorder.ondataavailable = (event) => {
-      chunks.push(event.data)
+      interimTranscript.value = finalTranscript + interim
     }
 
-    mediaRecorder.onstop = async () => {
-      const audioBlob = new Blob(chunks, { type: 'audio/webm' })
-      audioUrl.value = URL.createObjectURL(audioBlob)
-
-      // 上传到后台进行语音转文字
-      await transcribeAudio(audioBlob)
-
-      // 停止所有轨道
-      stream.getTracks().forEach(track => track.stop())
+    speechRecognition.onerror = (event) => {
+      console.error('语音识别错误:', event.error)
+      if (event.error === 'no-speech') {
+        ElMessage.warning('未检测到语音，请对着麦克风说话')
+      } else if (event.error === 'not-allowed') {
+        ElMessage.error('麦克风权限被拒绝')
+      } else if (event.error !== 'aborted') {
+        ElMessage.error(`语音识别错误: ${event.error}`)
+      }
     }
 
-    mediaRecorder.start()
+    speechRecognition.onend = async () => {
+      if (!isRecording.value) return
+      // 录音结束，处理最终结果
+      isRecording.value = false
+      if (recordingTimer.value) {
+        clearInterval(recordingTimer.value)
+        recordingTimer.value = null
+      }
+
+      const transcript = finalTranscript.trim() || interimTranscript.value.trim()
+      interimTranscript.value = ''
+
+      if (!transcript) {
+        ElMessage.warning('未识别到语音内容，请重试')
+        return
+      }
+
+      inputText.value = transcript
+      const userMessage = {
+        type: 'user',
+        text: transcript,
+        timestamp: new Date()
+      }
+      const msgs = ensureActiveConversation(transcript)
+      if (msgs) msgs.push(userMessage)
+      scrollToBottom()
+
+      await sendToAI(userMessage)
+    }
+
+    speechRecognition.start()
     isRecording.value = true
     recordingTime.value = 0
+    interimTranscript.value = ''
 
-    // 开始计时
     recordingTimer.value = setInterval(() => {
       recordingTime.value++
     }, 1000)
 
-    ElMessage.success('录音开始')
+    ElMessage.success('开始录音，请说话...')
 
   } catch (error) {
     console.error('录音失败:', error)
@@ -373,7 +961,7 @@ const startRecording = async () => {
     } else if (error.name === 'NotFoundError') {
       errorMessage = '未找到麦克风设备，请检查设备连接'
     } else if (error.name === 'NotSupportedError') {
-      errorMessage = '浏览器不支持录音功能，请使用Chrome、Firefox或Safari'
+      errorMessage = '浏览器不支持录音功能，请使用Chrome或Edge'
     } else if (error.name === 'NotReadableError') {
       errorMessage = '麦克风被其他应用占用，请关闭其他使用麦克风的应用'
     } else {
@@ -385,13 +973,11 @@ const startRecording = async () => {
 }
 
 const stopRecording = () => {
-  if (mediaRecorder && isRecording.value) {
+  if (speechRecognition && isRecording.value) {
+    speechRecognition.stop()
+  }
+  if (mediaRecorder && mediaRecorder.state !== 'inactive') {
     mediaRecorder.stop()
-    isRecording.value = false
-    if (recordingTimer.value) {
-      clearInterval(recordingTimer.value)
-      recordingTimer.value = null
-    }
   }
 }
 
@@ -410,7 +996,8 @@ const transcribeAudio = async (audioBlob) => {
         stages: []
       }
     }
-    messages.value.push(processingMessage)
+    const msgs = ensureActiveConversation()
+    if (msgs) msgs.push(processingMessage)
 
     const response = await uploadAudioForTranscription(audioBlob, {
       language: 'zh-CN',
@@ -420,12 +1007,8 @@ const transcribeAudio = async (audioBlob) => {
     })
 
     if (response.success) {
-      // 移除处理进度消息
-      messages.value.pop()
-
       inputText.value = response.transcription
 
-      // 添加到聊天记录
       const chatItem = {
         text: response.transcription,
         confidence: response.confidence || 0.8,
@@ -436,10 +1019,8 @@ const transcribeAudio = async (audioBlob) => {
         classification: response.classification || null,
         originalText: response.originalText
       }
-
       chatHistory.value.push(chatItem)
 
-      // 添加用户消息到聊天界面，包含AI处理信息
       const userMessage = {
         type: 'user',
         text: response.transcription,
@@ -452,23 +1033,25 @@ const transcribeAudio = async (audioBlob) => {
         originalText: response.originalText
       }
 
-      messages.value.push(userMessage)
+      const msgs = ensureActiveConversation(response.transcription)
+      if (msgs) {
+        if (msgs.length && msgs[msgs.length - 1].type === 'system') msgs.pop()
+        msgs.push(userMessage)
+      }
 
       // 自动发送给AI处理
       await sendToAI(userMessage)
 
       ElMessage.success('语音转文字完成，AI增强处理完成')
     } else {
-      // 移除处理进度消息
-      messages.value.pop()
+      const msgs = getActiveMessages()
+      if (msgs?.length && msgs[msgs.length - 1].type === 'system') msgs.pop()
       ElMessage.error(response.error || '语音转文字失败')
     }
   } catch (error) {
     console.error('语音转文字失败:', error)
-    // 移除处理进度消息
-    if (messages.value.length > 0 && messages.value[messages.value.length - 1].type === 'system') {
-      messages.value.pop()
-    }
+    const msgs = getActiveMessages()
+    if (msgs?.length && msgs[msgs.length - 1].type === 'system') msgs.pop()
     ElMessage.error('语音转文字失败，请重试')
   } finally {
     isProcessing.value = false
@@ -550,7 +1133,13 @@ const clearText = () => {
 
 const clearChatHistory = () => {
   chatHistory.value = []
-  console.log('聊天记录已清空')
+}
+
+const clearAllConversations = () => {
+  conversations.value = []
+  currentConversationId.value = null
+  chatHistory.value = []
+  localStorage.removeItem(STORAGE_KEY)
 }
 
 const addTestChatItem = () => {
@@ -568,14 +1157,19 @@ const addTestChatItem = () => {
 const sendTextMessage = async () => {
   if (!inputText.value.trim() || isProcessing.value) return
 
+  const currentText = inputText.value
   const userMessage = {
     type: 'user',
-    text: inputText.value,
+    text: currentText,
     timestamp: new Date()
   }
 
-  messages.value.push(userMessage)
-  const currentText = inputText.value
+  const msgs = ensureActiveConversation(currentText)
+  if (msgs) {
+    msgs.push(userMessage)
+    const conv = currentConversation.value
+    if (conv && conv.title === '新对话') conv.title = currentText.slice(0, 40) + (currentText.length > 40 ? '...' : '')
+  }
   inputText.value = ''
 
   await sendToAI(userMessage)
@@ -584,7 +1178,7 @@ const sendTextMessage = async () => {
 const sendToAI = async (userMessage) => {
   isProcessing.value = true
 
-  // 添加AI消息占位符
+  const msgs = ensureActiveConversation(userMessage.text)
   const aiMessage = {
     type: 'ai',
     text: '正在处理您的请求...',
@@ -596,8 +1190,7 @@ const sendToAI = async (userMessage) => {
     },
     serverLogs: []
   }
-
-  messages.value.push(aiMessage)
+  if (msgs) msgs.push(aiMessage)
   scrollToBottom()
 
   try {
@@ -753,7 +1346,7 @@ const getStageName = (stage) => {
   const stageNames = {
     'original': '原始识别',
     'basic': '基础纠错',
-    'medical': '医疗术语优化',
+    'medical': '专业术语优化',
     'context': '上下文优化',
     'validated': '语义验证'
   }
@@ -767,9 +1360,35 @@ const getClassificationType = (confidence) => {
   return 'info'
 }
 
-const selectChatItem = (item) => {
-  inputText.value = item.text
+const selectConversation = (convId) => {
+  currentConversationId.value = convId
   sidebarVisible.value = false
+  inputText.value = ''
+}
+
+const deleteConversation = (convId) => {
+  const idx = conversations.value.findIndex(c => c.id === convId)
+  if (idx >= 0) {
+    conversations.value.splice(idx, 1)
+    if (currentConversationId.value === convId) {
+      currentConversationId.value = conversations.value[0]?.id ?? null
+    }
+  }
+}
+
+const formatConversationTime = (timestamp) => {
+  const date = new Date(timestamp)
+  const now = new Date()
+  const diff = now - date
+  if (diff < 60000) return '刚刚'
+  if (diff < 3600000) return `${Math.floor(diff / 60000)}分钟前`
+  if (diff < 86400000) return `${Math.floor(diff / 3600000)}小时前`
+  return date.toLocaleDateString('zh-CN')
+}
+
+const startNewConversation = () => {
+  createNewConversation('新对话')
+  inputText.value = ''
 }
 
 const scrollToBottom = () => {
@@ -787,38 +1406,87 @@ const formatLogTime = (timestamp) => {
   const seconds = date.getSeconds().toString().padStart(2, '0')
   return `${hours}:${minutes}:${seconds}`
 }
+
+const particleStyle = (i) => {
+  const size = 2 + Math.random() * 3
+  return {
+    width: `${size}px`,
+    height: `${size}px`,
+    left: `${Math.random() * 100}%`,
+    top: `${Math.random() * 100}%`,
+    animationDelay: `${Math.random() * 6}s`,
+    animationDuration: `${4 + Math.random() * 8}s`,
+    opacity: 0.15 + Math.random() * 0.35,
+  }
+}
 </script>
 
 <style scoped>
+/* ===== Page Layout ===== */
 .chat-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--bg-primary);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  padding: 20px;
-}
-
-.chat-container {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  max-width: 1200px;
-  width: 100%;
-  height: 80vh;
-  display: flex;
-  flex-direction: column;
+  padding: 16px;
+  position: relative;
   overflow: hidden;
 }
 
+/* Background particles */
+.bg-particles {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.particle {
+  position: absolute;
+  background: var(--accent-cyan);
+  border-radius: 50%;
+  animation: particle-float linear infinite;
+}
+
+@keyframes particle-float {
+  0%, 100% { transform: translateY(0) translateX(0); opacity: 0; }
+  10% { opacity: 1; }
+  90% { opacity: 1; }
+  50% { transform: translateY(-40px) translateX(20px); }
+}
+
+/* ===== Chat Container ===== */
+.chat-container {
+  background: var(--bg-glass);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  max-width: 1000px;
+  width: 100%;
+  height: 88vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+  box-shadow: var(--shadow-lg), 0 0 60px rgba(0, 212, 255, 0.03);
+}
+
+/* ===== Header ===== */
 .chat-header {
-  padding: 20px 24px;
-  border-bottom: 1px solid #eee;
+  padding: 18px 28px;
+  border-bottom: 1px solid var(--border-subtle);
   display: flex;
   justify-content: space-between;
   align-items: center;
-  background: #f8f9fa;
+  background: rgba(10, 15, 30, 0.5);
+  backdrop-filter: blur(10px);
 }
 
 .header-left {
@@ -826,25 +1494,74 @@ const formatLogTime = (timestamp) => {
 }
 
 .chat-title {
-  font-size: 24px;
-  font-weight: 600;
-  color: #333;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 22px;
+  font-weight: 700;
   margin: 0 0 4px 0;
+  font-family: 'Inter', sans-serif;
+}
+
+.title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal));
+  color: var(--bg-primary);
+  border-radius: 8px;
+  font-weight: 800;
+  font-size: 16px;
+  letter-spacing: -0.02em;
 }
 
 .chat-subtitle {
-  font-size: 14px;
-  color: #666;
+  font-size: 13px;
+  color: var(--text-muted);
   margin: 0;
+  letter-spacing: 0.06em;
+  font-weight: 400;
 }
 
+.btn-ghost {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 13px !important;
+  transition: all var(--transition-normal) !important;
+}
+
+.btn-ghost:hover {
+  border-color: var(--border-hover) !important;
+  color: var(--text-primary) !important;
+  background: var(--bg-card-hover) !important;
+}
+
+.btn-ghost-danger {
+  background: transparent !important;
+  border: 1px solid rgba(244, 63, 94, 0.2) !important;
+  color: var(--accent-rose) !important;
+  border-radius: var(--radius-sm) !important;
+  font-size: 12px !important;
+}
+
+.btn-ghost-danger:hover {
+  background: rgba(244, 63, 94, 0.1) !important;
+  border-color: rgba(244, 63, 94, 0.4) !important;
+}
+
+/* ===== Messages Area ===== */
 .chat-messages {
   flex: 1;
   overflow-y: auto;
-  padding: 20px;
-  background: #f8f9fa;
+  padding: 24px;
+  background: transparent;
 }
 
+/* ===== Welcome Screen ===== */
 .welcome-message {
   display: flex;
   align-items: center;
@@ -853,20 +1570,81 @@ const formatLogTime = (timestamp) => {
   text-align: center;
 }
 
-.welcome-content h2 {
-  color: #333;
-  margin-bottom: 16px;
+.welcome-content {
+  animation: fadeIn 0.8s ease-out;
 }
 
-.welcome-content p {
-  color: #666;
+.welcome-badge {
+  display: inline-block;
+  padding: 6px 18px;
+  border: 1px solid var(--border-accent);
+  border-radius: 50px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent-cyan);
   margin-bottom: 32px;
-  font-size: 16px;
+  background: var(--accent-cyan-dim);
+}
+
+.welcome-title {
+  font-size: 56px;
+  font-weight: 800;
+  line-height: 1.15;
+  margin-bottom: 20px;
+  font-family: 'Inter', 'PingFang SC', sans-serif;
+}
+
+.gradient-text-hero {
+  background: linear-gradient(135deg, var(--accent-cyan) 0%, var(--accent-teal) 40%, #fff 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.welcome-desc {
+  color: var(--text-secondary);
+  font-size: 15px;
+  margin-bottom: 40px;
+  line-height: 1.6;
+  max-width: 420px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.welcome-stats {
+  display: flex;
+  justify-content: center;
+  gap: 48px;
+  margin-bottom: 48px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.stat-value {
+  font-size: 32px;
+  font-weight: 800;
+  font-family: 'Inter', sans-serif;
+}
+
+.stat-value.cyan { color: var(--accent-cyan); }
+.stat-value.green { color: var(--accent-emerald); }
+.stat-value.purple { color: var(--accent-purple); }
+
+.stat-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  letter-spacing: 0.04em;
 }
 
 .welcome-features {
   display: flex;
-  gap: 32px;
+  gap: 24px;
   justify-content: center;
   flex-wrap: wrap;
 }
@@ -875,20 +1653,54 @@ const formatLogTime = (timestamp) => {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
-  color: #666;
+  gap: 10px;
+  color: var(--text-secondary);
+  font-size: 13px;
+  padding: 16px 24px;
+  border-radius: var(--radius-md);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  transition: all var(--transition-normal);
+  min-width: 120px;
 }
 
-.feature-item .el-icon {
-  font-size: 24px;
-  color: #409eff;
+.feature-item:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-accent);
+  transform: translateY(-2px);
 }
 
+.feature-icon {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--accent-cyan-dim);
+}
+
+.feature-icon .el-icon {
+  font-size: 20px;
+  color: var(--accent-cyan);
+}
+
+/* ===== Message Items ===== */
 .message-item {
   display: flex;
   gap: 12px;
-  margin-bottom: 20px;
-  animation: fadeIn 0.3s ease-in;
+  margin-bottom: 24px;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.message-item.message-highlight {
+  border-radius: var(--radius-md);
+  animation: messageHighlight 2s ease-out;
+}
+
+@keyframes messageHighlight {
+  0% { box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.5); background: var(--accent-cyan-dim); }
+  100% { box-shadow: none; background: transparent; }
 }
 
 .message-item.user {
@@ -899,12 +1711,28 @@ const formatLogTime = (timestamp) => {
   flex-shrink: 0;
 }
 
+.message-avatar :deep(.el-avatar) {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--accent-cyan) !important;
+}
+
+.message-item.user .message-avatar :deep(.el-avatar) {
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
+  color: var(--bg-primary) !important;
+  border: none !important;
+}
+
 .message-content {
   flex: 1;
-  max-width: 70%;
+  max-width: 72%;
 }
 
 .message-item.user .message-content {
+  flex: 0 1 auto;
+  width: fit-content;
+  min-width: 120px;
+  max-width: min(72%, 520px);
   text-align: right;
 }
 
@@ -912,9 +1740,9 @@ const formatLogTime = (timestamp) => {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .message-item.user .message-header {
@@ -923,20 +1751,24 @@ const formatLogTime = (timestamp) => {
 
 .message-sender {
   font-weight: 600;
-  color: #333;
+  color: var(--text-secondary);
 }
 
 .message-text {
-  background: white;
-  padding: 12px 16px;
-  border-radius: 12px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  background: var(--bg-card);
+  padding: 14px 18px;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-subtle);
   word-wrap: break-word;
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.6;
 }
 
 .message-item.user .message-text {
-  background: #409eff;
-  color: white;
+  background: linear-gradient(135deg, rgba(0, 212, 255, 0.15), rgba(0, 255, 213, 0.1));
+  border-color: rgba(0, 212, 255, 0.2);
+  color: var(--text-primary);
 }
 
 .audio-message {
@@ -947,38 +1779,41 @@ const formatLogTime = (timestamp) => {
 
 .message-audio {
   width: 100%;
-  height: 40px;
+  height: 36px;
+  border-radius: 6px;
+  filter: invert(0.85) hue-rotate(180deg);
 }
 
 .audio-transcription {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 14px;
-  color: #666;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .message-progress {
   margin-top: 12px;
   padding: 12px;
-  background: #f8f9fa;
-  border-radius: 8px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-subtle);
 }
 
 .progress-text {
   display: block;
   margin-top: 8px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
 }
 
-/* AI处理过程样式 */
+/* AI Processing Stages */
 .ai-processing {
-  margin-top: 16px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f0f8ff 0%, #e6f3ff 100%);
-  border-radius: 12px;
-  border: 1px solid #d1ecf1;
+  margin-top: 14px;
+  padding: 14px;
+  background: rgba(0, 212, 255, 0.04);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(0, 212, 255, 0.1);
 }
 
 .processing-header {
@@ -987,91 +1822,98 @@ const formatLogTime = (timestamp) => {
   gap: 8px;
   margin-bottom: 12px;
   font-weight: 600;
-  color: #0c5460;
+  color: var(--accent-cyan);
+  font-size: 13px;
 }
 
 .processing-stages {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 
 .processing-stage {
-  padding: 12px;
-  background: white;
-  border-radius: 8px;
-  border-left: 4px solid #28a745;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border-left: 3px solid var(--accent-emerald);
 }
 
 .stage-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .stage-name {
   font-weight: 600;
-  color: #155724;
-  font-size: 14px;
+  color: var(--accent-emerald);
+  font-size: 13px;
 }
 
 .stage-icon {
-  color: #28a745;
-  font-size: 16px;
+  color: var(--accent-emerald);
+  font-size: 14px;
 }
 
 .stage-text {
-  font-size: 13px;
-  color: #495057;
+  font-size: 12px;
+  color: var(--text-secondary);
   line-height: 1.5;
-  background: #f8f9fa;
+  background: rgba(255, 255, 255, 0.02);
   padding: 8px;
   border-radius: 4px;
-  border-left: 3px solid #28a745;
 }
 
-/* 医疗术语样式 */
+/* Medical Terms */
 .medical-terms {
-  margin-top: 16px;
-  padding: 16px;
-  background: linear-gradient(135deg, #f0fff4 0%, #e6ffed 100%);
-  border-radius: 12px;
-  border: 1px solid #c3e6cb;
+  margin-top: 14px;
+  padding: 14px;
+  background: rgba(16, 185, 129, 0.05);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(16, 185, 129, 0.15);
 }
 
 .terms-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   font-weight: 600;
-  color: #155724;
+  color: var(--accent-emerald);
+  font-size: 13px;
 }
 
 .terms-list {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
-/* 项目分类样式 */
+.terms-list :deep(.el-tag) {
+  background: rgba(16, 185, 129, 0.1) !important;
+  color: var(--accent-emerald) !important;
+  border: 1px solid rgba(16, 185, 129, 0.2) !important;
+}
+
+/* Classification */
 .classification {
-  margin-top: 16px;
-  padding: 16px;
-  background: linear-gradient(135deg, #fff8f0 0%, #ffe6d1 100%);
-  border-radius: 12px;
-  border: 1px solid #f5c6cb;
+  margin-top: 14px;
+  padding: 14px;
+  background: rgba(245, 158, 11, 0.05);
+  border-radius: var(--radius-md);
+  border: 1px solid rgba(245, 158, 11, 0.15);
 }
 
 .classification-header {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   font-weight: 600;
-  color: #856404;
+  color: var(--accent-amber);
+  font-size: 13px;
 }
 
 .classification-content {
@@ -1081,14 +1923,15 @@ const formatLogTime = (timestamp) => {
 }
 
 .confidence {
-  font-size: 13px;
-  color: #856404;
+  font-size: 12px;
+  color: var(--accent-amber);
   font-weight: 500;
 }
 
+/* Server Logs */
 .server-logs {
   margin-top: 12px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--border-subtle);
   padding-top: 12px;
 }
 
@@ -1098,12 +1941,12 @@ const formatLogTime = (timestamp) => {
   gap: 8px;
   margin-bottom: 8px;
   font-size: 12px;
-  color: #666;
+  color: var(--text-muted);
   font-weight: 600;
 }
 
 .logs-content {
-  background: #f8f9fa;
+  background: var(--bg-tertiary);
   border-radius: 6px;
   padding: 8px;
   max-height: 120px;
@@ -1114,35 +1957,28 @@ const formatLogTime = (timestamp) => {
   display: flex;
   gap: 8px;
   font-size: 11px;
-  margin-bottom: 4px;
-  padding: 2px 4px;
+  margin-bottom: 3px;
+  padding: 3px 6px;
   border-radius: 3px;
+  font-family: 'Menlo', 'Consolas', monospace;
 }
 
-.log-item.info {
-  background: #e1f3d8;
-  color: #67c23a;
-}
-
-.log-item.error {
-  background: #fef0f0;
-  color: #f56c6c;
-}
-
-.log-item.warning {
-  background: #fdf6ec;
-  color: #e6a23c;
-}
+.log-item.info { color: var(--accent-cyan); }
+.log-item.error { color: var(--accent-rose); }
+.log-item.warning { color: var(--accent-amber); }
 
 .log-time {
   font-weight: 600;
   min-width: 60px;
+  color: var(--text-muted);
 }
 
+/* ===== Input Area ===== */
 .chat-input-area {
-  padding: 20px 24px;
-  border-top: 1px solid #eee;
-  background: white;
+  padding: 18px 24px;
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(10, 15, 30, 0.5);
+  backdrop-filter: blur(10px);
 }
 
 .input-container {
@@ -1151,10 +1987,41 @@ const formatLogTime = (timestamp) => {
   align-items: flex-end;
 }
 
+.input-container :deep(.el-textarea__inner) {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  border-radius: var(--radius-sm) !important;
+  color: var(--text-primary) !important;
+  font-size: 14px !important;
+  padding: 12px 16px !important;
+  resize: none !important;
+}
+
+.input-container :deep(.el-textarea__inner):focus {
+  border-color: var(--accent-cyan) !important;
+  box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.08) !important;
+}
+
 .input-actions {
   display: flex;
   gap: 8px;
   align-items: center;
+}
+
+.input-actions :deep(.el-button--primary) {
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
+  border: none !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+}
+
+.input-actions :deep(.el-button--primary:hover) {
+  box-shadow: 0 4px 16px rgba(0, 212, 255, 0.3) !important;
+}
+
+.input-actions :deep(.el-button--danger) {
+  background: linear-gradient(135deg, var(--accent-rose), #e11d48) !important;
+  border: none !important;
 }
 
 .recording-status {
@@ -1162,123 +2029,644 @@ const formatLogTime = (timestamp) => {
   align-items: center;
   gap: 8px;
   margin-top: 12px;
-  padding: 8px 12px;
-  background: #fef0f0;
-  border-radius: 6px;
-  color: #f56c6c;
-  font-size: 14px;
+  padding: 10px 14px;
+  background: rgba(244, 63, 94, 0.08);
+  border: 1px solid rgba(244, 63, 94, 0.15);
+  border-radius: var(--radius-sm);
+  color: var(--accent-rose);
+  font-size: 13px;
+  flex-wrap: wrap;
 }
 
 .recording-icon {
   animation: pulse 1s infinite;
+  color: var(--accent-rose);
 }
 
+.interim-text {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  padding: 8px 12px;
+  border-radius: 6px;
+  line-height: 1.5;
+  border: 1px solid var(--border-subtle);
+}
+
+/* ===== Sidebar ===== */
 .sidebar-content {
   height: 100%;
   display: flex;
   flex-direction: column;
+  background: var(--bg-secondary);
 }
 
 .sidebar-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 16px;
-  border-bottom: 1px solid #eee;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.sidebar-header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.sidebar-close {
+  color: var(--text-muted) !important;
+  padding: 4px !important;
+}
+
+.sidebar-close:hover {
+  color: var(--text-primary) !important;
 }
 
 .sidebar-header h3 {
   margin: 0;
-  font-size: 16px;
-  color: #333;
+  font-size: 15px;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.count-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 700;
+  background: var(--accent-cyan-dim);
+  color: var(--accent-cyan);
+  border-radius: 10px;
 }
 
 .sidebar-chat-list {
   flex: 1;
   overflow-y: auto;
-  padding: 16px;
+  padding: 12px;
 }
 
 .sidebar-chat-item {
-  padding: 12px;
-  margin-bottom: 8px;
-  background: #f8f9fa;
-  border-radius: 8px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 14px;
+  margin-bottom: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
   cursor: pointer;
-  transition: background-color 0.2s;
+  transition: all var(--transition-fast);
 }
 
 .sidebar-chat-item:hover {
-  background: #e9ecef;
+  background: var(--bg-card-hover);
+  border-color: var(--border-hover);
+}
+
+.sidebar-chat-item.active {
+  border-color: var(--border-accent);
+  background: var(--accent-cyan-dim);
+}
+
+.chat-item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-item-delete {
+  flex-shrink: 0;
+  padding: 4px;
+  opacity: 0.5;
+}
+
+.chat-item-delete:hover {
+  opacity: 1;
+}
+
+.chat-item-delete .el-icon {
+  font-size: 14px;
 }
 
 .sidebar-chat-item .chat-time {
   font-size: 11px;
-  color: #999;
-  margin-bottom: 4px;
-}
-
-.sidebar-chat-item .chat-content {
-  margin: 0;
+  color: var(--text-muted);
+  margin-bottom: 6px;
 }
 
 .sidebar-chat-item .chat-text {
   font-size: 13px;
-  color: #333;
-  line-height: 1.4;
-  margin-bottom: 4px;
-}
-
-.sidebar-chat-item .chat-confidence {
-  font-size: 11px;
-  color: #666;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .chat-empty {
   text-align: center;
   padding: 40px 20px;
-  color: #999;
+  color: var(--text-muted);
 }
 
-@keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
+.empty-icon {
+  font-size: 36px;
+  margin-bottom: 12px;
+  opacity: 0.5;
+}
 
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+.chat-role {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  margin-right: 6px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sidebar-chat-item.user .chat-role {
+  background: var(--accent-cyan-dim);
+  color: var(--accent-cyan);
+}
+
+.sidebar-chat-item.ai .chat-role,
+.sidebar-chat-item.workflow .chat-role {
+  background: rgba(16, 185, 129, 0.12);
+  color: var(--accent-emerald);
+}
+
+.sidebar-chat-item.system .chat-role {
+  background: rgba(139, 92, 246, 0.12);
+  color: var(--accent-purple);
+}
+
+/* ===== Workflow Panel ===== */
+.workflow-inline-panel {
+  padding: 4px 0;
+}
+
+.workflow-inline-title {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 14px;
+}
+
+.workflow-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  position: relative;
+}
+
+.workflow-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  position: relative;
+  transition: background var(--transition-fast);
+}
+
+.workflow-step:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 28px;
+  top: 36px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--border-subtle);
+}
+
+.workflow-step.completed:not(:last-child)::after {
+  background: var(--accent-emerald);
+}
+
+.workflow-step.running {
+  background: rgba(0, 212, 255, 0.04);
+}
+
+.step-icon {
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  font-size: 14px;
+}
+
+.icon-done { font-size: 16px; }
+.icon-error { font-size: 16px; }
+.icon-pending { font-size: 14px; opacity: 0.4; }
+
+.spinner-sm {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border-subtle);
+  border-top-color: var(--accent-cyan);
+  border-radius: 50%;
+  animation: spin-sm 0.8s linear infinite;
+}
+
+@keyframes spin-sm {
+  to { transform: rotate(360deg); }
+}
+
+.step-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.workflow-step.completed .step-label {
+  color: var(--accent-emerald);
+}
+
+.workflow-step.error .step-label {
+  color: var(--accent-rose);
+}
+
+.step-message {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* AI Output */
+.workflow-ai-output {
+  margin-top: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tertiary);
+  overflow: hidden;
+}
+
+.ai-output-header {
+  padding: 8px 14px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ai-output-content {
+  padding: 12px 14px;
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  max-height: 160px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+}
+
+/* Workflow Logs */
+.workflow-logs {
+  margin-top: 12px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.workflow-logs-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  background: var(--bg-card);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+  transition: background var(--transition-fast);
+}
+
+.workflow-logs-toggle:hover {
+  background: var(--bg-card-hover);
+}
+
+.workflow-logs-content {
+  max-height: 200px;
+  overflow-y: auto;
+  padding: 8px 12px;
+  background: var(--bg-tertiary);
+}
+
+.wf-log-item {
+  display: flex;
+  gap: 8px;
+  font-size: 11px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  margin-bottom: 2px;
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+}
+
+.wf-log-item.info { color: var(--accent-cyan); }
+.wf-log-item.success { color: var(--accent-emerald); }
+.wf-log-item.warn { color: var(--accent-amber); }
+.wf-log-item.error { color: var(--accent-rose); }
+
+.wf-log-item.clickable {
+  cursor: pointer;
+}
+
+.wf-log-item.clickable:hover {
+  background: var(--accent-cyan-dim);
+}
+
+.wf-log-item .open-icon {
+  margin-left: 6px;
+  font-size: 12px;
+  vertical-align: middle;
+  color: var(--accent-cyan);
+}
+
+.wf-log-time {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.wf-log-msg {
+  word-break: break-all;
+}
+
+/* ===== Dev Server Panel ===== */
+.dev-server-panel {
+  margin-top: 14px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-card);
+}
+
+.dev-server-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  background: rgba(255, 255, 255, 0.02);
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.dev-server-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dev-server-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.dev-server-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 16px;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.dev-server-preview {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.preview-url-bar {
+  padding: 8px 14px;
+  background: var(--bg-tertiary);
+  color: var(--text-muted);
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 12px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.preview-iframe {
+  width: 100%;
+  height: 480px;
+  border: none;
+  display: block;
+  background: white;
+}
+
+.dev-server-output {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dev-output-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 14px;
+  background: var(--bg-card);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+}
+
+.dev-output-toggle:hover {
+  background: var(--bg-card-hover);
+}
+
+.dev-output-content {
+  padding: 12px 14px;
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--bg-tertiary);
+  line-height: 1.6;
+  max-height: 200px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-all;
+  margin: 0;
+}
+
+/* ===== 右侧预览抽屉 ===== */
+.preview-drawer :deep(.el-drawer__header) {
+  color: var(--text-primary);
+  border-bottom: 1px solid var(--border-subtle);
+  margin-bottom: 0;
+  padding: 16px 20px;
+}
+
+.preview-drawer-content {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.preview-tabs {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.preview-tabs :deep(.el-tabs__content) {
+  flex: 1;
+  overflow: hidden;
+}
+
+.preview-tabs :deep(.el-tab-pane) {
+  height: 100%;
+  overflow: auto;
+}
+
+.prd-preview-panel {
+  height: 100%;
+  min-height: 300px;
+  overflow: auto;
+}
+
+.prd-loading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 24px;
+  color: var(--text-muted);
+  font-size: 14px;
+}
+
+.prd-content {
+  padding: 16px;
+  font-family: 'SF Mono', 'Menlo', 'Consolas', monospace;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+  margin: 0;
+}
+
+.prd-empty, .dev-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 24px;
+  color: var(--text-muted);
+  text-align: center;
+}
+
+.prd-empty .hint, .dev-empty .hint {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  opacity: 0.8;
+}
+
+.dev-preview-panel {
+  height: 100%;
+  min-height: 400px;
+  display: flex;
+  flex-direction: column;
+}
+
+.dev-iframe-wrap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.dev-url-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 14px;
+  background: var(--bg-tertiary);
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: 'SF Mono', 'Menlo', monospace;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dev-preview-iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 400px;
+  border: none;
+  background: white;
+}
+
+/* ===== Animations ===== */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 @keyframes pulse {
-
-  0%,
-  100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.5;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
 }
 
+/* ===== Responsive ===== */
 @media (max-width: 768px) {
+  .chat-page {
+    padding: 8px;
+  }
+
   .chat-container {
-    height: 90vh;
+    height: 94vh;
+    border-radius: var(--radius-md);
   }
 
   .chat-header {
-    padding: 16px;
+    padding: 14px 18px;
   }
 
   .chat-title {
-    font-size: 20px;
+    font-size: 18px;
   }
 
   .chat-messages {
     padding: 16px;
+  }
+
+  .welcome-title {
+    font-size: 36px;
+  }
+
+  .welcome-stats {
+    gap: 24px;
+  }
+
+  .stat-value {
+    font-size: 24px;
   }
 
   .message-content {
@@ -1286,7 +2674,7 @@ const formatLogTime = (timestamp) => {
   }
 
   .chat-input-area {
-    padding: 16px;
+    padding: 14px 16px;
   }
 
   .input-container {

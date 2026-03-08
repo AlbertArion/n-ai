@@ -1,35 +1,27 @@
 <template>
   <div class="settings-page">
     <!-- 导航栏 -->
-    <el-header class="header">
+    <header class="nav-header">
       <div class="header-content">
-        <div class="logo">
-          <el-icon class="logo-icon"><Setting /></el-icon>
-          <span class="logo-text">N AI</span>
+        <div class="logo" @click="handleMenuSelect('voice')">
+          <span class="logo-mark">N</span>
+          <span class="logo-text gradient-text">AI</span>
         </div>
-        <el-menu
-          mode="horizontal"
-          :default-active="activeIndex"
-          @select="handleMenuSelect"
-          class="nav-menu"
-        >
-          <el-menu-item index="voice">语音输入</el-menu-item>
-          <el-menu-item index="voice-input">语音输入</el-menu-item>
-          <el-menu-item index="history">历史记录</el-menu-item>
-          <el-menu-item index="settings">设置</el-menu-item>
-        </el-menu>
+        <nav class="nav-links">
+          <a class="nav-link" @click="handleMenuSelect('voice')">语音输入</a>
+          <a class="nav-link" @click="handleMenuSelect('history')">历史记录</a>
+          <a class="nav-link active" @click="handleMenuSelect('settings')">设置</a>
+        </nav>
       </div>
-    </el-header>
+    </header>
 
     <!-- 主要内容区域 -->
-    <el-main class="main-content">
+    <main class="main-content">
       <div class="container">
         <!-- 页面标题 -->
         <div class="page-header">
-          <h1 class="page-title">
-            <el-icon><Setting /></el-icon>
-            系统设置
-          </h1>
+          <div class="page-badge">SETTINGS</div>
+          <h1 class="page-title gradient-text">系统设置</h1>
           <p class="page-description">
             配置语音语义增强系统的各项参数
           </p>
@@ -90,7 +82,7 @@
                   <el-form-item label="增强模式">
                     <el-radio-group v-model="aiSettings.enhancementMode">
                       <el-radio label="basic">基础模式</el-radio>
-                      <el-radio label="medical">医疗专业模式</el-radio>
+                      <el-radio label="medical">专业术语模式</el-radio>
                       <el-radio label="full">完整增强模式</el-radio>
                     </el-radio-group>
                   </el-form-item>
@@ -107,9 +99,9 @@
                     <span class="form-help">低于此值的识别结果将被标记为低置信度</span>
                   </el-form-item>
                   
-                  <el-form-item label="医疗术语库">
+                  <el-form-item label="专业术语库">
                     <el-switch v-model="aiSettings.useMedicalTerms" />
-                    <span class="form-help">使用专业医疗术语库进行优化</span>
+                    <span class="form-help">使用专业术语库进行优化</span>
                   </el-form-item>
                   
                   <el-form-item label="上下文记忆">
@@ -281,7 +273,7 @@
           </div>
         </div>
       </div>
-    </el-main>
+    </main>
   </div>
 </template>
 
@@ -531,13 +523,20 @@ onMounted(() => {
 <style scoped>
 .settings-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--bg-primary);
 }
 
-.header {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+/* Nav Header */
+.nav-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10, 15, 30, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 24px;
+  height: 60px;
 }
 
 .header-content {
@@ -546,71 +545,119 @@ onMounted(() => {
   justify-content: space-between;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 20px;
+  height: 100%;
 }
 
 .logo {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 24px;
-  font-weight: bold;
-  color: #667eea;
+  cursor: pointer;
+  font-size: 20px;
+  font-weight: 700;
 }
 
-.logo-icon {
-  font-size: 28px;
+.logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal));
+  color: var(--bg-primary);
+  border-radius: 7px;
+  font-weight: 800;
+  font-size: 14px;
 }
 
-.nav-menu {
-  background: transparent;
-  border: none;
+.logo-text {
+  font-family: 'Inter', sans-serif;
 }
 
+.nav-links {
+  display: flex;
+  gap: 8px;
+}
+
+.nav-link {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+.nav-link.active {
+  color: var(--accent-cyan);
+  background: var(--accent-cyan-dim);
+}
+
+/* Main Content */
 .main-content {
-  padding: 40px 20px;
+  padding: 48px 24px;
 }
 
 .container {
-  max-width: 1000px;
+  max-width: 900px;
   margin: 0 auto;
 }
 
 .page-header {
   text-align: center;
-  margin-bottom: 40px;
-  color: white;
+  margin-bottom: 48px;
+}
+
+.page-badge {
+  display: inline-block;
+  padding: 5px 16px;
+  border: 1px solid var(--border-accent);
+  border-radius: 50px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent-cyan);
+  margin-bottom: 20px;
+  background: var(--accent-cyan-dim);
 }
 
 .page-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
   font-size: 36px;
-  font-weight: 600;
+  font-weight: 800;
   margin-bottom: 12px;
+  font-family: 'Inter', 'PingFang SC', sans-serif;
 }
 
 .page-description {
-  font-size: 18px;
-  opacity: 0.9;
+  font-size: 15px;
+  color: var(--text-secondary);
 }
 
+/* Settings Container */
 .settings-container {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   overflow: hidden;
+  backdrop-filter: blur(16px);
 }
 
 .settings-tabs {
-  border: none;
+  border: none !important;
+  background: transparent !important;
 }
 
 .settings-tabs :deep(.el-tabs__header) {
-  margin: 0;
-  background: #f8f9fa;
+  margin: 0 !important;
+  background: rgba(255, 255, 255, 0.02) !important;
+  border-bottom: 1px solid var(--border-subtle) !important;
 }
 
 .settings-tabs :deep(.el-tabs__nav-wrap) {
@@ -620,24 +667,37 @@ onMounted(() => {
 .settings-tabs :deep(.el-tabs__item) {
   height: 50px;
   line-height: 50px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
+  color: var(--text-secondary) !important;
+}
+
+.settings-tabs :deep(.el-tabs__item.is-active) {
+  color: var(--accent-cyan) !important;
+}
+
+.settings-tabs :deep(.el-tabs__active-bar) {
+  background: var(--accent-cyan) !important;
 }
 
 .settings-section {
-  padding: 30px;
+  padding: 32px;
 }
 
 .section-title {
   display: flex;
   align-items: center;
-  gap: 8px;
-  color: #333;
-  font-size: 20px;
+  gap: 10px;
+  color: var(--text-primary);
+  font-size: 18px;
   font-weight: 600;
-  margin-bottom: 24px;
-  padding-bottom: 12px;
-  border-bottom: 2px solid #e4e7ed;
+  margin-bottom: 28px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.section-title .el-icon {
+  color: var(--accent-cyan);
 }
 
 .settings-form {
@@ -647,47 +707,85 @@ onMounted(() => {
 .form-help {
   margin-left: 12px;
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .data-info p {
-  margin: 8px 0;
-  font-size: 14px;
-  color: #666;
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--text-secondary);
 }
 
 .data-actions {
   display: flex;
-  gap: 12px;
+  gap: 10px;
+}
+
+.data-actions :deep(.el-button--primary) {
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
+  border: none !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+}
+
+.data-actions :deep(.el-button--success) {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border: 1px solid rgba(16, 185, 129, 0.25) !important;
+  color: var(--accent-emerald) !important;
+}
+
+.data-actions :deep(.el-button--warning) {
+  background: rgba(244, 63, 94, 0.1) !important;
+  border: 1px solid rgba(244, 63, 94, 0.2) !important;
+  color: var(--accent-rose) !important;
 }
 
 .settings-actions {
   display: flex;
   justify-content: center;
-  gap: 16px;
+  gap: 14px;
   padding: 24px;
-  background: #f8f9fa;
-  border-top: 1px solid #e4e7ed;
+  background: rgba(255, 255, 255, 0.02);
+  border-top: 1px solid var(--border-subtle);
+}
+
+.settings-actions :deep(.el-button--primary) {
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
+  border: none !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+}
+
+.settings-actions :deep(.el-button--default) {
+  background: var(--bg-card) !important;
+  border: 1px solid var(--border-subtle) !important;
+  color: var(--text-secondary) !important;
 }
 
 @media (max-width: 768px) {
   .header-content {
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
+    height: auto;
+    padding: 12px 0;
   }
-  
+
+  .nav-header {
+    height: auto;
+  }
+
   .page-title {
     font-size: 28px;
   }
-  
+
   .settings-section {
     padding: 20px;
   }
-  
+
   .data-actions {
     flex-direction: column;
   }
-  
+
   .settings-actions {
     flex-direction: column;
     align-items: center;

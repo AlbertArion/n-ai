@@ -14,7 +14,10 @@ export class AICoder {
         this.isWindows = os.platform() === 'win32';
         this.isProcessing = false;
         this.currentProject = null;
-        this.devServerProcess = null; // 开发服务器进程引用
+        this.devServerProcess = null;
+        this.devServerFixRetryCount = 0;
+        this.maxDevServerFixRetries = 3;
+        this.isAutoFixing = false;
     }
 
     /**
@@ -195,15 +198,16 @@ export class AICoder {
 
         prompt += `
 要求：
-1. 生成符合项目技术栈的代码
-2. 代码要符合前端/后端开发规范
-3. 包含必要的注释和文档
-4. 确保代码可以正常运行
-5. 按照任务优先级顺序生成
-6. 考虑任务之间的依赖关系
-7. 生成完整的文件结构
+1. 所有输出内容、注释、文档、commit信息均使用中文
+2. 生成符合项目技术栈的代码
+3. 代码要符合前端/后端开发规范
+4. 包含必要的中文注释和文档
+5. 确保代码可以正常运行
+6. 按照任务优先级顺序生成
+7. 考虑任务之间的依赖关系
+8. 生成完整的文件结构
 
-请直接在项目目录下生成代码文件，并确保代码质量。`;
+请使用中文回复和注释，直接在项目目录下生成代码文件，并确保代码质量。`;
 
         return prompt;
     }
@@ -235,16 +239,24 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             } else {
                 log('info', '使用Unix系统执行AI命令...');
 
-                command = 'qwen';
-                args = ['-y', '-p', prompt];
+                // 支持环境变量 AI_CODER_CMD 指定命令，如 "qwen" 或 "npx -y @qwen-code/qwen-code"
+                const cmdEnv = process.env.AI_CODER_CMD;
+                if (cmdEnv) {
+                    const parts = cmdEnv.trim().split(/\s+/);
+                    command = parts[0];
+                    args = [...parts.slice(1), '-y', '-p', prompt];
+                } else {
+                    // 默认用 npx 运行，无需全局安装 qwen
+                    command = 'npx';
+                    args = ['-y', '@qwen-code/qwen-code', '-y', '-p', prompt];
+                }
                 spawnOptions = {
                     stdio: ['inherit', 'pipe', 'pipe'],
                     env: {
                         ...process.env,
-                        OPENAI_API_KEY: "sk-c3ddf7d415bb492587f725ec3845a4ce",
+                        OPENAI_API_KEY: process.env.OPENAI_API_KEY || process.env.TONGYI_API_KEY || "sk-c3ddf7d415bb492587f725ec3845a4ce",
                         OPENAI_BASE_URL: "https://dashscope.aliyuncs.com/compatible-mode/v1",
                         OPENAI_MODEL: "qwen3-coder-plus"
-
                     },
                     cwd: this.currentProject.localPath
                 };
@@ -260,14 +272,20 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
             child.stdout.on('data', (data) => {
                 const text = data.toString();
-                log('info', `AI输出: ${text.substring(0, 200)}...`);
+                process.stdout.write(data);
                 output += text;
+                if (this.onProgress) {
+                    this.onProgress({ type: 'ai_output', text });
+                }
             });
 
             child.stderr.on('data', (data) => {
                 const text = data.toString();
-                log('error', `AI错误: ${text}`);
+                process.stderr.write(data);
                 errorOutput += text;
+                if (this.onProgress) {
+                    this.onProgress({ type: 'ai_error', text });
+                }
             });
 
             child.on('close', (code) => {
@@ -362,9 +380,6 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
                 validation.checks.push('代码语法检查通过');
             }
 
-            // 异步启动开发服务器（如果项目是前端项目）
-            this.startDevServerAsync();
-
             log('info', `代码验证完成，成功: ${validation.success}`);
             return validation;
 
@@ -384,7 +399,13 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
      * 异步启动开发服务器
      */
     startDevServerAsync() {
-        // 检查是否是前端项目
+        if (this.devServerProcess) {
+            log('info', '开发服务器已在运行，跳过重复启动');
+            return;
+        }
+
+        this.devServerFixRetryCount = 0;
+
         const packageJsonPath = path.join(this.currentProject.localPath, 'package.json');
         if (!fs.existsSync(packageJsonPath)) {
             log('info', '项目中没有package.json，跳过开发服务器启动');
@@ -416,46 +437,171 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
      * 运行开发服务器
      */
     async runDevServer() {
-        const { spawn } = await import('child_process');
-        
-        log('info', `在项目目录启动开发服务器: ${this.currentProject.localPath}`);
-        
+        const projectPath = this.currentProject?.localPath;
+        if (!projectPath) {
+            log('error', '无法启动开发服务器: 未设置项目路径');
+            return;
+        }
+
+        log('info', `在项目目录启动开发服务器: ${projectPath}`);
+
         const child = spawn('npm', ['run', 'dev'], {
-            cwd: this.currentProject.localPath,
+            cwd: projectPath,
             stdio: ['pipe', 'pipe', 'pipe'],
             env: { ...process.env }
         });
 
-        let output = '';
         let errorOutput = '';
+        let serverReady = false;
 
         child.stdout.on('data', (data) => {
             const text = data.toString();
-            output += text;
-            // 只记录关键信息，避免日志过多
-            if (text.includes('Local:') || text.includes('Network:') || text.includes('ready')) {
-                log('info', `开发服务器: ${text.trim()}`);
+            process.stdout.write(data);
+            if (this.onProgress) {
+                this.onProgress({ type: 'dev_server_output', text });
+            }
+            if (text.includes('Local:') || text.includes('localhost:') || text.includes('ready') || text.includes('started')) {
+                serverReady = true;
+                this.devServerFixRetryCount = 0;
+                log('info', `开发服务器就绪: ${text.trim()}`);
+                const urlMatch = text.match(/https?:\/\/localhost:\d+/);
+                if (urlMatch && this.onProgress) {
+                    this.onProgress({ type: 'dev_server_ready', url: urlMatch[0] });
+                }
             }
         });
 
         child.stderr.on('data', (data) => {
             const text = data.toString();
             errorOutput += text;
-            log('error', `开发服务器错误: ${text.trim()}`);
+            process.stderr.write(data);
+            if (this.onProgress) {
+                this.onProgress({ type: 'dev_server_output', text });
+            }
         });
 
         child.on('close', (code) => {
             log('info', `开发服务器进程退出，退出码: ${code}`);
+            this.devServerProcess = null;
+            if (this.onProgress) {
+                this.onProgress({ type: 'dev_server_stopped' });
+            }
+
+            if (code !== 0 && !serverReady && errorOutput.trim()) {
+                log('warn', `开发服务器启动失败(退出码:${code})，检测到错误日志`);
+                this.autoFixDevServerError(errorOutput);
+            }
         });
 
         child.on('error', (err) => {
             log('error', `启动开发服务器失败: ${err.message}`);
         });
 
-        // 保存进程引用，以便后续可以停止
         this.devServerProcess = child;
-        
         log('info', '开发服务器已异步启动，不会阻塞主流程');
+    }
+
+    /**
+     * 自动修复开发服务器启动错误
+     * 捕获错误日志 → 调用AI修复 → 重新启动
+     */
+    async autoFixDevServerError(errorOutput) {
+        if (this.isAutoFixing) {
+            log('warn', '已有自动修复任务在执行，跳过');
+            return;
+        }
+
+        if (this.devServerFixRetryCount >= this.maxDevServerFixRetries) {
+            log('error', `已达到最大自动修复次数(${this.maxDevServerFixRetries})，停止重试`);
+            if (this.onProgress) {
+                this.onProgress({
+                    type: 'auto_fix_exhausted',
+                    retryCount: this.devServerFixRetryCount,
+                    maxRetries: this.maxDevServerFixRetries,
+                    errorOutput
+                });
+            }
+            return;
+        }
+
+        this.isAutoFixing = true;
+        this.devServerFixRetryCount++;
+
+        log('info', `🔧 开始自动修复 (第${this.devServerFixRetryCount}/${this.maxDevServerFixRetries}次)...`);
+        if (this.onProgress) {
+            this.onProgress({
+                type: 'auto_fix_start',
+                retryCount: this.devServerFixRetryCount,
+                maxRetries: this.maxDevServerFixRetries,
+                errorOutput
+            });
+        }
+
+        try {
+            const fixPrompt = this.generateFixPrompt(errorOutput);
+
+            log('info', '正在调用AI修复代码...');
+            if (this.onProgress) {
+                this.onProgress({ type: 'auto_fix_ai_running', retryCount: this.devServerFixRetryCount });
+            }
+
+            await this.callAI(fixPrompt);
+
+            log('info', `✅ AI修复完成，2秒后重新启动开发服务器...`);
+            if (this.onProgress) {
+                this.onProgress({ type: 'auto_fix_complete', retryCount: this.devServerFixRetryCount });
+            }
+
+            setTimeout(() => {
+                this.isAutoFixing = false;
+                log('info', '重新启动开发服务器...');
+                if (this.onProgress) {
+                    this.onProgress({ type: 'auto_fix_retry', retryCount: this.devServerFixRetryCount });
+                }
+                this.runDevServer();
+            }, 2000);
+
+        } catch (error) {
+            log('error', `自动修复失败: ${error.message}`);
+            this.isAutoFixing = false;
+            if (this.onProgress) {
+                this.onProgress({
+                    type: 'auto_fix_failed',
+                    retryCount: this.devServerFixRetryCount,
+                    error: error.message
+                });
+            }
+        }
+    }
+
+    /**
+     * 根据错误日志生成修复提示词
+     */
+    generateFixPrompt(errorOutput) {
+        const truncatedError = errorOutput.length > 3000
+            ? errorOutput.slice(-3000)
+            : errorOutput;
+
+        return `项目"${this.currentProject.displayName}"的开发服务器启动失败，请根据以下错误日志修复代码。
+
+项目信息：
+- 项目名称: ${this.currentProject.displayName}
+- 项目路径: ${this.currentProject.localPath}
+- 技术栈: ${this.currentProject.techStack.join(', ')}
+
+错误日志：
+\`\`\`
+${truncatedError}
+\`\`\`
+
+要求：
+1. 仔细分析错误原因
+2. 直接修复相关文件（在项目目录中原地修改）
+3. 确保修复后开发服务器可以正常启动
+4. 只修复报错相关的文件，不要修改其他无关文件
+5. 如果是ORM/Schema相关的错误（如Prisma），确保双向关系都已正确声明
+6. 如果是依赖缺失，运行安装命令
+7. 所有注释使用中文`;
     }
 
     /**

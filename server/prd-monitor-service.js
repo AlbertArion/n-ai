@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import chokidar from 'chokidar';
 import { fileURLToPath } from 'url';
-import { log } from './utils.js';
+import { log, setLogListener, clearLogListener } from './utils.js';
 import ProjectClassifier from './project-classifier.js';
 import PRDEnhancer from './prd-enhancer.js';
 import { AICoder } from './aicoder.js';
@@ -99,11 +99,36 @@ class PRDMonitorService {
         this.app.post('/api/aicoder/stop-dev-server', (req, res) => {
             try {
                 this.aiCoder.stopDevServer();
+                this.broadcastToClients({ type: 'dev_server_stopped' });
                 res.json({ success: true, message: '开发服务器已停止' });
             } catch (error) {
                 log('error', `停止开发服务器失败: ${error.message}`);
                 res.status(500).json({ success: false, error: error.message });
             }
+        });
+
+        // 启动开发服务器
+        this.app.post('/api/aicoder/start-dev-server', async (req, res) => {
+            try {
+                if (this.aiCoder.devServerProcess) {
+                    return res.status(409).json({ success: false, error: '开发服务器已在运行' });
+                }
+                this.setupDevServerProgress();
+                this.broadcastProgress('dev_server', 'running', '正在启动开发服务器...');
+                await this.aiCoder.runDevServer();
+                res.json({ success: true, message: '开发服务器启动中' });
+            } catch (error) {
+                log('error', `启动开发服务器失败: ${error.message}`);
+                res.status(500).json({ success: false, error: error.message });
+            }
+        });
+
+        // 获取开发服务器状态
+        this.app.get('/api/aicoder/dev-server-status', (req, res) => {
+            const running = !!this.aiCoder.devServerProcess;
+            const port = this.aiCoder.currentProject?.port || 3000;
+            const projectName = this.aiCoder.currentProject?.displayName || '';
+            res.json({ success: true, running, port, projectName });
         });
     }
 
@@ -175,6 +200,19 @@ class PRDMonitorService {
         log('info', `开始监控PRD文件: ${prdPath}`);
     }
 
+    /**
+     * 从 PRD 全文提取最新一个需求块（文件顶部，倒序存放）
+     * 块之间以双分隔线 ========...======== 分隔
+     * @param {string} content - PRD 全文
+     * @returns {string} 最新需求块内容
+     */
+    extractLatestRequirement(content) {
+        if (!content || !content.trim()) return '';
+        // 以双分隔线为块边界，取第一块
+        const blocks = content.split(/\n\n={60,}\n\n={60,}\n\n/);
+        return blocks[0].trim();
+    }
+
     async handlePRDChange(filePath) {
         try {
             const content = fs.readFileSync(filePath, 'utf8');
@@ -214,6 +252,16 @@ class PRDMonitorService {
         }
 
         this.isProcessing = true;
+
+        // 注册日志监听器，将后台日志实时转发给前端
+        setLogListener((level, message) => {
+            this.broadcastToClients({
+                type: 'workflow_log',
+                level,
+                message,
+                timestamp: new Date().toISOString()
+            });
+        });
         
         try {
             const prdPath = path.join(__dirname, '..', 'new', 'prd.txt');
@@ -224,19 +272,63 @@ class PRDMonitorService {
                 return { success: true, message: 'PRD文件为空' };
             }
 
+            // 只取最新一个需求块进行拆解和实现
+            const latestContent = this.extractLatestRequirement(content);
+            if (!latestContent.trim()) {
+                log('info', '无法提取有效需求块，跳过处理');
+                return { success: true, message: '无法提取有效需求块' };
+            }
+            log('info', '仅处理最新需求块（PRD顶部）');
+
+            // --- 工作流进度广播 ---
+            this.broadcastProgress('extract_requirement', 'completed', '已提取最新需求块');
+
             log('info', '开始分析PRD内容...');
+            this.broadcastProgress('analyze_prd', 'running', '正在分析需求内容...');
 
             // 1. 分析PRD内容，判断是新增模块还是迭代
-            const analysis = await this.analyzePRDContent(content);
-            
+            const analysis = await this.analyzePRDContent(latestContent);
+            this.broadcastProgress('analyze_prd', 'completed', `分析完成: ${analysis.type === 'new_module' ? '新增模块' : analysis.type === 'iteration' ? '迭代优化' : '需求分析'}`);
+
             // 2. 项目分类
-            const classification = this.projectClassifier.classifyRequirement(content);
-            
-            // 3. 生成任务
-            const taskResult = await this.generateTasks(content, analysis, classification);
-            
-            // 4. AI编码
+            this.broadcastProgress('classify_project', 'running', '正在匹配目标项目...');
+            const classification = this.projectClassifier.classifyRequirement(latestContent);
+            const projectName = classification.matchedProject?.displayName || '未匹配';
+            const confidence = (classification.confidence * 100).toFixed(1);
+            this.broadcastProgress('classify_project', 'completed', `匹配项目: ${projectName} (${confidence}%)`);
+
+            // 3. 生成任务（只基于最新需求）
+            this.broadcastProgress('generate_tasks', 'running', '正在拆解需求为开发任务...');
+            const taskResult = await this.generateTasks(latestContent, analysis, classification);
+            this.broadcastProgress('generate_tasks', 'completed', `已生成 ${taskResult.tasks?.length || 0} 个任务`);
+
+            // 4. AI编码 - 设置进度回调
+            this.broadcastProgress('ai_coding', 'running', '正在调用AI生成代码...');
+            this.aiCoder.onProgress = (event) => {
+                if (event.type === 'ai_output') {
+                    this.broadcastToClients({
+                        type: 'workflow_ai_output',
+                        text: event.text,
+                        timestamp: new Date().toISOString()
+                    });
+                }
+            };
             const codingResult = await this.aiCoder.generateCode(taskResult, classification);
+            this.aiCoder.onProgress = null;
+            this.broadcastProgress('ai_coding', 'completed', 'AI代码生成完成');
+
+            // 5. 自动启动开发服务器
+            const port = classification.matchedProject?.port || 3000;
+            this.broadcastProgress('dev_server', 'running', '正在启动开发服务器...');
+            this.setupDevServerProgress();
+            this.aiCoder.startDevServerAsync();
+            this.broadcastToClients({
+                type: 'dev_server_starting',
+                port,
+                projectName: classification.matchedProject?.displayName || '',
+                projectPath: classification.matchedProject?.localPath || '',
+                timestamp: new Date().toISOString()
+            });
 
             const result = {
                 success: true,
@@ -246,6 +338,8 @@ class PRDMonitorService {
                 codingResult,
                 timestamp: new Date().toISOString()
             };
+
+            this.broadcastProgress('done', 'completed', '全部处理完成');
 
             // 广播结果给客户端
             this.broadcastToClients({
@@ -259,6 +353,7 @@ class PRDMonitorService {
         } catch (error) {
             log('error', `处理PRD更新失败: ${error.message}`);
             
+            this.broadcastProgress('error', 'error', error.message);
             this.broadcastToClients({
                 type: 'error',
                 message: `处理PRD失败: ${error.message}`
@@ -266,6 +361,7 @@ class PRDMonitorService {
             
             return { success: false, error: error.message };
         } finally {
+            clearLogListener();
             this.isProcessing = false;
         }
     }
@@ -289,17 +385,19 @@ class PRDMonitorService {
         };
     }
 
-    async generateTasks(content, analysis, classification) {
+    async generateTasks(latestContent, analysis, classification) {
         try {
-            // 使用现有的task-manager生成任务
+            // 使用现有的task-manager生成任务，仅传入最新需求内容
             const { parsePRD } = await import('./task-manager.js');
             const tasksPath = path.join(__dirname, '..', 'new', 'tasks.json');
-            
+            const prdPath = path.join(__dirname, '..', 'new', 'prd.txt');
+
             await parsePRD(
-                path.join(__dirname, '..', 'new', 'prd.txt'),
+                prdPath,
                 tasksPath,
                 null, // 让AI决定任务数量
-                null  // 不使用知识库
+                null, // 不使用知识库
+                latestContent // 只解析最新需求块，不读PRD全文
             );
 
             // 读取生成的任务
@@ -371,12 +469,105 @@ class PRDMonitorService {
         }
     }
 
+    setupDevServerProgress() {
+        this.aiCoder.onProgress = (event) => {
+            const timestamp = new Date().toISOString();
+
+            switch (event.type) {
+                case 'dev_server_output':
+                    this.broadcastToClients({ type: 'dev_server_output', text: event.text, timestamp });
+                    break;
+
+                case 'dev_server_ready':
+                    this.broadcastProgress('dev_server', 'completed', `开发服务器已就绪: ${event.url}`);
+                    this.broadcastToClients({
+                        type: 'dev_server_ready',
+                        url: event.url,
+                        port: this.aiCoder.currentProject?.port || 3000,
+                        projectName: this.aiCoder.currentProject?.displayName || '',
+                        timestamp
+                    });
+                    break;
+
+                case 'dev_server_stopped':
+                    this.broadcastToClients({ type: 'dev_server_stopped', timestamp });
+                    break;
+
+                case 'auto_fix_start':
+                    this.broadcastProgress('auto_fix', 'running',
+                        `开发服务器启动失败，正在自动修复 (${event.retryCount}/${event.maxRetries})...`);
+                    this.broadcastToClients({
+                        type: 'auto_fix_start',
+                        retryCount: event.retryCount,
+                        maxRetries: event.maxRetries,
+                        errorOutput: event.errorOutput,
+                        timestamp
+                    });
+                    break;
+
+                case 'auto_fix_ai_running':
+                    this.broadcastProgress('auto_fix', 'running',
+                        `AI正在分析并修复错误 (第${event.retryCount}次尝试)...`);
+                    break;
+
+                case 'auto_fix_complete':
+                    this.broadcastProgress('auto_fix', 'running',
+                        `第${event.retryCount}次修复完成，准备重新启动...`);
+                    break;
+
+                case 'auto_fix_retry':
+                    this.broadcastProgress('dev_server', 'running',
+                        `修复后重新启动开发服务器 (第${event.retryCount}次)...`);
+                    break;
+
+                case 'auto_fix_failed':
+                    this.broadcastProgress('auto_fix', 'error',
+                        `第${event.retryCount}次自动修复失败: ${event.error}`);
+                    this.broadcastToClients({
+                        type: 'auto_fix_failed',
+                        retryCount: event.retryCount,
+                        error: event.error,
+                        timestamp
+                    });
+                    break;
+
+                case 'auto_fix_exhausted':
+                    this.broadcastProgress('auto_fix', 'error',
+                        `已达最大修复次数(${event.maxRetries})，请手动检查错误`);
+                    this.broadcastToClients({
+                        type: 'auto_fix_exhausted',
+                        retryCount: event.retryCount,
+                        maxRetries: event.maxRetries,
+                        errorOutput: event.errorOutput,
+                        timestamp
+                    });
+                    break;
+            }
+        };
+    }
+
     broadcastToClients(message) {
         const messageStr = JSON.stringify(message);
         this.clients.forEach((client) => {
             if (client.readyState === 1) { // WebSocket.OPEN
                 client.send(messageStr);
             }
+        });
+    }
+
+    /**
+     * 广播工作流步骤进度
+     * @param {string} step - 步骤标识
+     * @param {string} status - running | completed | error
+     * @param {string} message - 进度描述
+     */
+    broadcastProgress(step, status, message) {
+        this.broadcastToClients({
+            type: 'workflow_progress',
+            step,
+            status,
+            message,
+            timestamp: new Date().toISOString()
         });
     }
 

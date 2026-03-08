@@ -1,11 +1,11 @@
 # Task ID: 8
-# Title: Write unit tests for points system functionality
+# Title: Generate OpenAPI documentation
 # Status: pending
-# Dependencies: 2 (pending), 3 (pending), 4 (pending), 5 (pending)
-# Priority: medium
-# Description: Ensure all core functionalities of the points system are covered by comprehensive unit tests.
+# Dependencies: 4 (pending)
+# Priority: low
+# Description: Document the API endpoints for the competition module.
 # Details:
-Write test cases for data models, business logic, and API endpoints using a testing framework like Jest or Mocha.
+Use Swagger or similar tools to generate OpenAPI documentation for the competition-related API endpoints.
 
 # Test Strategy:
-Run all unit tests and ensure 100% code coverage. Fix any identified issues before proceeding to integration testing.
+Validate the generated documentation by testing API calls against the documented endpoints.

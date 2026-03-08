@@ -1,11 +1,11 @@
 # Task ID: 6
-# Title: Integrate points system with CNC community frontend
+# Title: Implement leaderboard functionality
 # Status: pending
 # Dependencies: 5 (pending)
 # Priority: medium
-# Description: Connect the backend points management APIs with the frontend interface to provide a seamless user experience.
+# Description: Add a ranking system to display user standings in the competition.
 # Details:
-Call the API endpoints from the frontend to display user points balance, show earning opportunities, and enable redemption options.
+Sort competition data by scores and display the top users in a leaderboard format.
 
 # Test Strategy:
-Perform end-to-end testing by interacting with the frontend and verifying that backend operations are correctly reflected.
+Test the leaderboard by simulating various user scores and rankings.

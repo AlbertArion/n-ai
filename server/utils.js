@@ -13,6 +13,16 @@ const LOG_LEVELS = {
 // 当前日志级别
 const LOG_LEVEL = LOG_LEVELS[CONFIG.LOG_LEVEL] || LOG_LEVELS.info;
 
+let _logListener = null;
+
+export function setLogListener(fn) {
+    _logListener = fn;
+}
+
+export function clearLogListener() {
+    _logListener = null;
+}
+
 export function log(level, ...args) {
     const icons = {
         debug: chalk.gray('🔍'),
@@ -35,6 +45,10 @@ export function log(level, ...args) {
             console.log(icon, chalk.blue(...args));
         } else {
             console.log(icon, ...args);
+        }
+
+        if (_logListener) {
+            try { _logListener(level, args.join(' ')); } catch (_) {}
         }
     }
 }

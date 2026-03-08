@@ -1,35 +1,27 @@
 <template>
   <div class="history-page">
     <!-- 导航栏 -->
-    <el-header class="header">
+    <header class="nav-header">
       <div class="header-content">
-        <div class="logo">
-          <el-icon class="logo-icon"><Clock /></el-icon>
-          <span class="logo-text">N AI</span>
+        <div class="logo" @click="handleMenuSelect('voice')">
+          <span class="logo-mark">N</span>
+          <span class="logo-text gradient-text">AI</span>
         </div>
-        <el-menu
-          mode="horizontal"
-          :default-active="activeIndex"
-          @select="handleMenuSelect"
-          class="nav-menu"
-        >
-          <el-menu-item index="voice">语音输入</el-menu-item>
-          <el-menu-item index="voice-input">语音输入</el-menu-item>
-          <el-menu-item index="history">历史记录</el-menu-item>
-          <el-menu-item index="settings">设置</el-menu-item>
-        </el-menu>
+        <nav class="nav-links">
+          <a class="nav-link" @click="handleMenuSelect('voice')">语音输入</a>
+          <a class="nav-link active" @click="handleMenuSelect('history')">历史记录</a>
+          <a class="nav-link" @click="handleMenuSelect('settings')">设置</a>
+        </nav>
       </div>
-    </el-header>
+    </header>
 
     <!-- 主要内容区域 -->
-    <el-main class="main-content">
+    <main class="main-content">
       <div class="container">
         <!-- 页面标题 -->
         <div class="page-header">
-          <h1 class="page-title">
-            <el-icon><Clock /></el-icon>
-            处理历史记录
-          </h1>
+          <div class="page-badge">HISTORY</div>
+          <h1 class="page-title gradient-text">处理历史记录</h1>
           <p class="page-description">
             查看和管理语音语义增强的处理历史
           </p>
@@ -202,7 +194,7 @@
           </div>
         </div>
       </div>
-    </el-main>
+    </main>
   </div>
 </template>
 
@@ -427,13 +419,20 @@ onMounted(() => {
 <style scoped>
 .history-page {
   min-height: 100vh;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: var(--bg-primary);
 }
 
-.header {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+/* Nav Header */
+.nav-header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  background: rgba(10, 15, 30, 0.85);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 0 24px;
+  height: 60px;
 }
 
 .header-content {
@@ -442,70 +441,135 @@ onMounted(() => {
   justify-content: space-between;
   max-width: 1200px;
   margin: 0 auto;
-  padding: 0 20px;
+  height: 100%;
 }
 
 .logo {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 24px;
-  font-weight: bold;
-  color: #667eea;
+  cursor: pointer;
+  font-size: 20px;
+  font-weight: 700;
 }
 
-.logo-icon {
-  font-size: 28px;
+.logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal));
+  color: var(--bg-primary);
+  border-radius: 7px;
+  font-weight: 800;
+  font-size: 14px;
 }
 
-.nav-menu {
-  background: transparent;
-  border: none;
+.logo-text {
+  font-family: 'Inter', sans-serif;
 }
 
+.nav-links {
+  display: flex;
+  gap: 8px;
+}
+
+.nav-link {
+  padding: 8px 16px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--text-primary);
+  background: var(--bg-card);
+}
+
+.nav-link.active {
+  color: var(--accent-cyan);
+  background: var(--accent-cyan-dim);
+}
+
+/* Main Content */
 .main-content {
-  padding: 40px 20px;
+  padding: 48px 24px;
 }
 
 .container {
-  max-width: 1200px;
+  max-width: 1000px;
   margin: 0 auto;
 }
 
 .page-header {
   text-align: center;
-  margin-bottom: 40px;
-  color: white;
+  margin-bottom: 48px;
+}
+
+.page-badge {
+  display: inline-block;
+  padding: 5px 16px;
+  border: 1px solid var(--border-accent);
+  border-radius: 50px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--accent-cyan);
+  margin-bottom: 20px;
+  background: var(--accent-cyan-dim);
 }
 
 .page-title {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 12px;
   font-size: 36px;
-  font-weight: 600;
+  font-weight: 800;
   margin-bottom: 12px;
+  font-family: 'Inter', 'PingFang SC', sans-serif;
 }
 
 .page-description {
-  font-size: 18px;
-  opacity: 0.9;
+  font-size: 15px;
+  color: var(--text-secondary);
 }
 
+/* Cards */
 .filter-card, .history-list-card {
-  background: white;
-  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
   padding: 24px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
-  margin-bottom: 30px;
+  margin-bottom: 24px;
+  backdrop-filter: blur(16px);
 }
 
 .filter-actions {
   margin-top: 20px;
   display: flex;
-  gap: 12px;
+  gap: 10px;
   justify-content: flex-end;
+}
+
+.filter-actions :deep(.el-button--primary) {
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
+  border: none !important;
+  color: var(--bg-primary) !important;
+  font-weight: 600 !important;
+}
+
+.filter-actions :deep(.el-button--success) {
+  background: rgba(16, 185, 129, 0.12) !important;
+  border: 1px solid rgba(16, 185, 129, 0.25) !important;
+  color: var(--accent-emerald) !important;
+}
+
+.filter-actions :deep(.el-button--danger) {
+  background: rgba(244, 63, 94, 0.1) !important;
+  border: 1px solid rgba(244, 63, 94, 0.2) !important;
+  color: var(--accent-rose) !important;
 }
 
 .card-header {
@@ -519,10 +583,14 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: #333;
-  font-size: 18px;
+  color: var(--text-primary);
+  font-size: 16px;
   font-weight: 600;
   margin: 0;
+}
+
+.card-title .el-icon {
+  color: var(--accent-cyan);
 }
 
 .empty-history {
@@ -531,42 +599,49 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   padding: 60px;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .empty-history .el-icon {
   font-size: 48px;
   margin-bottom: 16px;
+  opacity: 0.4;
 }
 
 .history-items {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .history-item {
-  border: 1px solid #e4e7ed;
-  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
   overflow: hidden;
-  transition: all 0.3s ease;
+  transition: all var(--transition-normal);
 }
 
 .history-item:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+  border-color: var(--border-hover);
+  box-shadow: var(--shadow-md);
 }
 
 .history-item.expanded {
-  border-color: #409eff;
+  border-color: var(--border-accent);
 }
 
 .history-basic {
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
-  padding: 20px;
+  padding: 18px 20px;
   cursor: pointer;
-  background: #fafafa;
+  background: var(--bg-card);
+  transition: background var(--transition-fast);
+}
+
+.history-basic:hover {
+  background: var(--bg-card-hover);
 }
 
 .history-main {
@@ -575,14 +650,15 @@ onMounted(() => {
 }
 
 .history-text {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 8px;
-  line-height: 1.5;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  line-height: 1.6;
 }
 
 .history-text strong {
-  color: #333;
+  color: var(--text-primary);
+  font-weight: 600;
 }
 
 .history-meta {
@@ -590,17 +666,18 @@ onMounted(() => {
   flex-direction: column;
   align-items: flex-end;
   gap: 8px;
-  min-width: 120px;
+  min-width: 110px;
 }
 
 .history-time {
   font-size: 12px;
-  color: #999;
+  color: var(--text-muted);
 }
 
 .history-details {
   padding: 20px;
-  background: white;
+  background: rgba(255, 255, 255, 0.01);
+  border-top: 1px solid var(--border-subtle);
 }
 
 .detail-section {
@@ -608,64 +685,66 @@ onMounted(() => {
 }
 
 .detail-section h4 {
-  color: #333;
-  font-size: 16px;
+  color: var(--text-primary);
+  font-size: 14px;
   font-weight: 600;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .detail-content p {
-  font-size: 14px;
-  color: #666;
-  margin-bottom: 8px;
-  line-height: 1.5;
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 6px;
+  line-height: 1.6;
 }
 
 .detail-content strong {
-  color: #333;
+  color: var(--text-primary);
 }
 
 .detail-actions {
   display: flex;
-  gap: 12px;
+  gap: 10px;
   justify-content: flex-end;
-  margin-top: 20px;
-  padding-top: 20px;
-  border-top: 1px solid #e4e7ed;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .pagination-wrapper {
   display: flex;
   justify-content: center;
-  margin-top: 30px;
+  margin-top: 24px;
   padding-top: 20px;
-  border-top: 1px solid #e4e7ed;
+  border-top: 1px solid var(--border-subtle);
 }
 
 @media (max-width: 768px) {
   .header-content {
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
+    height: auto;
+    padding: 12px 0;
   }
-  
+
+  .nav-header {
+    height: auto;
+  }
+
   .page-title {
     font-size: 28px;
   }
-  
-  .filter-card .el-row .el-col {
-    margin-bottom: 16px;
-  }
-  
+
   .history-basic {
     flex-direction: column;
-    gap: 16px;
+    gap: 12px;
   }
-  
+
   .history-meta {
     align-items: flex-start;
     min-width: auto;
   }
-  
+
   .detail-actions {
     flex-direction: column;
   }

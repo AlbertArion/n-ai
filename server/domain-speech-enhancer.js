@@ -122,14 +122,13 @@ class DomainSpeechEnhancer {
             }
         }
 
-        // 返回匹配度最高的领域
+        // 返回匹配度最高的领域，无明确匹配时使用通用领域
         if (domainScores.erp > domainScores.medical) {
             return 'erp';
         } else if (domainScores.medical > domainScores.erp) {
             return 'medical';
         } else {
-            // 默认使用医疗领域（保持向后兼容）
-            return 'medical';
+            return 'general';
         }
     }
 
@@ -201,7 +200,8 @@ class DomainSpeechEnhancer {
      * 基础纠错和优化
      */
     async basicEnhancement(rawText, domain) {
-        const domainName = domain === 'erp' ? 'ERP企业资源规划' : '医疗';
+        const domainHint = domain === 'erp' ? 'ERP企业资源规划' : (domain === 'medical' ? '医疗' : '');
+        const domainLine = domainHint ? `5. 如果是${domainHint}相关内容，请特别注意专业术语的准确性\n        ` : '5. 保持用词准确，不做领域特定转换\n        ';
         const prompt = `
         请对以下语音识别结果进行基础纠错和优化：
 
@@ -212,8 +212,7 @@ class DomainSpeechEnhancer {
         2. 补充缺失的标点符号
         3. 优化语句结构，使其更通顺
         4. 保持原始语义不变
-        5. 如果是${domainName}相关内容，请特别注意专业术语的准确性
-
+        ${domainLine}
         请直接返回优化后的文本，不要添加任何解释。
         `;
 
@@ -236,6 +235,9 @@ class DomainSpeechEnhancer {
      * 领域术语优化
      */
     async domainTermEnhancement(text, domain) {
+        if (domain === 'general') {
+            return text;
+        }
         const domainName = domain === 'erp' ? 'ERP企业资源规划' : '医疗';
         const domainTerms = this.domainTerms[domain] || {};
         
@@ -277,7 +279,8 @@ class DomainSpeechEnhancer {
      * 上下文优化
      */
     async contextEnhancement(text, userContext, domain) {
-        const domainName = domain === 'erp' ? 'ERP企业资源规划' : '医疗';
+        const domainHint = domain === 'erp' ? 'ERP' : (domain === 'medical' ? '医疗' : '');
+        const domainLine = domainHint ? `3. 确保文本在${domainHint}领域的专业性和准确性\n        4. 保持语言的自然流畅` : '3. 保持语言的自然流畅\n        4. 不做领域特定转换，保持原文用词';
         const contextPrompt = `
         基于以下上下文信息优化文本：
 
@@ -288,9 +291,8 @@ class DomainSpeechEnhancer {
         优化要求：
         1. 根据对话历史理解用户意图
         2. 结合用户上下文进行语义补充
-        3. 确保文本在${domainName}领域的专业性和准确性
-        4. 保持语言的自然流畅
-        5. 如果是项目需求描述，请确保表达清晰明确
+        ${domainLine}
+        5. 如果是项目需求描述，请确保表达清晰明确，保持原文用词不变
 
         请直接返回优化后的文本。
         `;
@@ -314,17 +316,17 @@ class DomainSpeechEnhancer {
      * 语义验证
      */
     async semanticValidation(text, domain) {
-        const domainName = domain === 'erp' ? 'ERP企业资源规划' : '医疗';
+        const domainHint = domain === 'erp' ? 'ERP' : (domain === 'medical' ? '医疗' : '通用');
         const validationPrompt = `
-        请对以下${domainName}相关文本进行语义验证：
+        请对以下${domainHint}领域文本进行语义验证：
 
         文本：${text}
 
         验证要求：
         1. 评估文本的语义完整性和逻辑性
-        2. 识别文本中涉及的${domainName}术语
-        3. 检查${domainName}概念的准确性
-        4. 评估文本在${domainName}领域的专业性
+        2. 识别文本中的关键术语（如有）
+        3. 检查概念表达的准确性
+        4. 评估文本的专业性和可读性
         5. 给出置信度评分（0-1）
 
         请以JSON格式返回结果：
@@ -382,7 +384,7 @@ class DomainSpeechEnhancer {
         分类要求：
         1. 分析文本中的关键词和语义
         2. 匹配最相关的项目
-        3. 考虑领域专业性（医疗或ERP）
+        3. 根据项目描述和功能特性进行匹配
         4. 给出匹配度评分和匹配原因
 
         请以JSON格式返回结果：

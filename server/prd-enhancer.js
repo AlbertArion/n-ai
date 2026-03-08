@@ -141,8 +141,8 @@ class PRDEnhancer {
         info += `🔍 匹配原因: ${classification.reason}\n`;
         info += `💡 建议: 请检查需求描述是否包含相关关键词，或联系开发团队确认项目归属\n`;
         
-        // 显示所有可用项目
-        const allProjects = this.classifier.getAllProjects();
+        // 直接从 project-mapping.json 读取，保证列表始终含最新项目（如 CNC 创客社区）
+        const allProjects = this._loadProjectsFromMapping();
         if (allProjects.length > 0) {
             info += `📋 可用项目列表:\n`;
             allProjects.forEach(project => {
@@ -151,6 +151,19 @@ class PRDEnhancer {
         }
 
         return info;
+    }
+
+    /** 从 project-mapping.json 直接读取项目列表，不依赖 classifier 缓存 */
+    _loadProjectsFromMapping() {
+        try {
+            const mappingPath = path.join(__dirname, '..', 'project-mapping.json');
+            const raw = fs.readFileSync(mappingPath, 'utf8');
+            const data = JSON.parse(raw);
+            return (data.projects || []).map(p => ({ name: p.name, displayName: p.displayName || p.name }));
+        } catch (e) {
+            console.error('读取 project-mapping.json 失败:', e);
+            return this.classifier.getAllProjects();
+        }
     }
 
     /**
@@ -186,13 +199,19 @@ class PRDEnhancer {
                 fs.mkdirSync(dir, { recursive: true });
             }
 
-            // 追加内容到文件
-            fs.appendFileSync(this.prdPath, content, 'utf8');
+            // 新需求插入到文件顶部（倒序：最新在最上方）
+            const existing = fs.existsSync(this.prdPath)
+                ? fs.readFileSync(this.prdPath, 'utf8')
+                : '';
+            const newContent = existing.trim()
+                ? content.trimEnd() + '\n\n' + existing
+                : content.trimEnd();
+            fs.writeFileSync(this.prdPath, newContent, 'utf8');
 
             return {
                 success: true,
                 filePath: this.prdPath,
-                message: '内容已成功添加到PRD文档'
+                message: '内容已成功添加到PRD文档顶部'
             };
         } catch (error) {
             console.error('保存PRD文件失败:', error);

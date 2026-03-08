@@ -12,13 +12,16 @@ import chalk from 'chalk';
  * @param {string} tasksPath - tasks.json 文件的路径
  * @param {number} numTasks - 要生成的任务数量
  * @param {string} knowledgeBasePath - 业务知识文档的可选路径
+ * @param {string} [prdContent] - 可选的 PRD 内容，若提供则优先使用（用于只解析最新需求块）
  */
-export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath = null) {
+export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath = null, prdContent = null) {
     try {
         log('info', `Parsing PRD file: ${prdPath}`);
 
-        // 读取 PRD 内容
-        const prdContent = fs.readFileSync(prdPath, 'utf8');
+        // 优先使用传入的 prdContent，否则从文件读取
+        const content = prdContent != null
+            ? prdContent
+            : fs.readFileSync(prdPath, 'utf8');
 
         // 如果提供了知识库文档，则处理它们
         let knowledgeBase = null;
@@ -28,7 +31,7 @@ export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath =
         }
 
         // 调用 通义千问 生成任务
-        const tasksData = await callOpenAI(prdContent, prdPath, numTasks, 0, knowledgeBase);
+        const tasksData = await callOpenAI(content, prdPath, numTasks, 0, knowledgeBase);
 
         if (!tasksData || !Array.isArray(tasksData.tasks)) {
             throw new Error('AI 未返回有效任务列表，请检查 API 密钥或重试');

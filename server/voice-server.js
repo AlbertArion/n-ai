@@ -337,13 +337,7 @@ app.post('/api/voice-to-prd', async (req, res) => {
         }
 
         const detectedDomain = speechEnhancement.domain || 'general';
-        const domainLabels = { medical: '医疗', erp: 'ERP企业资源规划', general: '' };
-        const domainName = domainLabels[detectedDomain] || '';
-        const hasMatchedProject = enhancementResult.classification?.matchedProject;
-        // 无匹配项目或非医疗/ERP 时使用通用文案，避免误显示「医疗」
-        const message = hasMatchedProject && domainName
-            ? `${domainName}语音语义内容已成功优化、分类并添加到PRD文档`
-            : '语音语义内容已成功优化、分类并添加到PRD文档';
+        const message = '语音语义内容已成功优化、分类并添加到PRD文档';
 
         log('info', `语音识别增强完成 [领域: ${detectedDomain}], 置信度: ${speechEnhancement.confidence}`);
         log('info', `需求已成功分类并添加到PRD文件`);

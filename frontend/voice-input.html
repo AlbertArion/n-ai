@@ -680,7 +680,7 @@
                 const confidenceElement = this.createConfidenceElement(speechEnhancement.confidence);
                 this.enhancementContent.appendChild(confidenceElement);
 
-                // 显示医疗术语
+                // 显示专业术语
                 if (speechEnhancement.medicalTerms && speechEnhancement.medicalTerms.length > 0) {
                     const termsElement = this.createMedicalTermsElement(speechEnhancement.medicalTerms);
                     this.enhancementContent.appendChild(termsElement);
@@ -692,7 +692,7 @@
             createStageElement(stage, index) {
                 const stageNames = {
                     'basic': '🔧 基础纠错优化',
-                    'medical': '🏥 医疗术语优化',
+                    'medical': '🔧 专业术语优化',
                     'context': '🧠 上下文优化',
                     'validated': '✅ 语义验证'
                 };
@@ -743,7 +743,7 @@
                 const element = document.createElement('div');
                 element.className = 'enhancement-stage medical';
                 element.innerHTML = `
-                    <h4>🏥 识别到的医疗术语</h4>
+                    <h4>🔧 识别到的专业术语</h4>
                     <div class="medical-terms">
                         <strong>专业术语:</strong> ${medicalTerms.join(', ')}
                     </div>

@@ -6,9 +6,19 @@ const routes = [
     path: '/',
     name: 'VoiceInput',
     component: VoiceInput,
-    meta: {
-      title: '语音输入'
-    }
+    meta: { title: '语音输入' }
+  },
+  {
+    path: '/history',
+    name: 'History',
+    component: () => import('@/views/History.vue'),
+    meta: { title: '历史记录' }
+  },
+  {
+    path: '/settings',
+    name: 'Settings',
+    component: () => import('@/views/Settings.vue'),
+    meta: { title: '系统设置' }
   }
 ]
 
@@ -20,7 +30,7 @@ const router = createRouter({
 // 路由守卫 - 设置页面标题
 router.beforeEach((to, from, next) => {
   if (to.meta.title) {
-    document.title = `${to.meta.title} - N AI 语音语义增强系统`
+    document.title = 'N AI: Agentic AI Coding'
   }
   next()
 })

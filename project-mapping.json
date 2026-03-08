@@ -1,6 +1,36 @@
 {
   "projects": [
     {
+      "name": "makerables",
+      "displayName": "CNC创客社区Web端",
+      "description": "连接创客与创作者的社区平台，基于Next.js的全栈Web应用，提供用户认证、内容发布、富文本编辑、3D预览、OpenAPI文档等能力",
+      "keywords": [
+        "CNC", "CNC社区", "创客社区", "创作者", "社区平台", "社区项目", "Maker", "Makerables",
+        "积分", "积分系统", "积分功能", "新功能", "前端", "前端页面", "前端开发",
+        "Next.js", "React", "Prisma", "Supabase", "PostgreSQL", "TypeScript",
+        "Ant Design", "Tailwind CSS", "Tiptap", "富文本编辑", "Three.js", "3D渲染",
+        "Auth0", "身份认证", "用户登录", "OpenAPI", "API文档", "Scalar",
+        "Framer Motion", "Lucide", "SWR", "Zustand", "React Hook Form", "Zod",
+        "云存储", "S3", "AWS", "腾讯云", "AI3D", "混元", "图片裁剪", "轮播",
+        "数据可视化", "Recharts", "虚拟列表", "Cron", "定时任务", "队列"
+      ],
+      "features": [
+        "创客社区",
+        "CNC社区",
+        "积分系统",
+        "用户认证与授权",
+        "内容发布与管理",
+        "富文本编辑器",
+        "3D模型预览",
+        "OpenAPI文档",
+        "数据可视化",
+        "云存储与媒体处理"
+      ],
+      "techStack": ["Next.js", "React", "TypeScript", "Prisma", "Supabase", "Ant Design", "Tailwind CSS", "Tiptap", "Three.js"],
+      "port": 3000,
+      "localPath": "/Users/albert/workspace/geminicli/makera/makerables"
+    },
+    {
       "name": "agent",
       "displayName": "血管介入智能知识平台",
       "description": "一个专为血管介入医学领域设计的现代化智能知识管理和问答平台，基于Vue3 + TypeScript + Flask技术栈构建，支持多角色用户管理、智能问答、产品知识库、会议管理等功能",
@@ -25,85 +55,6 @@
       "apiPort": 5001,
       "preview": "http://agent.datalumina.cn",
       "localPath": "/Users/gaohaoran/workspace/geminicli/agent"
-    },
-    {
-      "name": "allinone",
-      "displayName": "医疗健康管理平台",
-      "description": "基于Vue3的现代化医疗健康管理平台，提供全面的健康服务体验。这是一个专为医疗机构设计的综合性健康管理平台，集成了智能问答、健康管理、医生咨询、随访管理等功能，旨在为用户提供便捷、专业的医疗服务体验",
-      "keywords": [
-        "医疗健康", "健康管理", "智能问答", "医生咨询", "随访管理",
-        "用户首页", "个人中心", "AI智能助手", "在线咨询", "微信登录",
-        "健康数据", "随访服务", "数据可视化", "医院管理", "管理员控制台",
-        "招标公告", "随访看板", "科普文章", "收藏", "评论", "就诊指南",
-        "Markdown", "Server-Sent Events", "SSE", "流式对话", "对话历史",
-        "图片上传", "医疗图片", "健康信息", "个性化服务", "响应式设计"
-      ],
-      "features": [
-        "用户首页",
-        "个人中心",
-        "AI智能助手",
-        "医生咨询",
-        "健康管理",
-        "医院管理"
-      ],
-      "techStack": ["Vue3", "Naive UI", "Vite", "Markdown-it", "VConsole"],
-      "port": 5173,
-      "localPath": "/Users/gaohaoran/workspace/geminicli/allinone"
-    },
-    {
-      "name": "ultras",
-      "displayName": "颈动脉彩超预诊断系统",
-      "description": "基于AI的智能颈动脉超声诊断平台，结合了传统B超图像分析和先进的RF（射频）数据处理技术，集成图像分析、RF数据处理和栓子检测功能",
-      "keywords": [
-        "颈动脉", "彩超", "超声诊断", "AI诊断", "图像分析", "RF数据",
-        "栓子检测", "斑块检测", "血管参数", "IMT", "内径", "狭窄程度",
-        "血流速度", "射频信号", "组织特征", "精确测量", "实时数据处理",
-        "混合分析", "多模态融合", "风险评估", "低风险", "中风险", "高风险",
-        "诊断结论", "医疗建议", "患者信息", "年龄", "性别", "风险因素",
-        "高血压", "糖尿病", "高血脂", "临床数据", "个性化诊断",
-        "计算机视觉", "信号处理", "深度学习", "卷积神经网络", "循环神经网络",
-        "自然语言处理", "诊断报告", "FastAPI", "OpenCV", "TensorFlow", "PyTorch"
-      ],
-      "features": [
-        "图像分析模式",
-        "RF数据分析模式", 
-        "混合分析模式",
-        "栓子检测模式",
-        "患者信息管理",
-        "诊断结果展示"
-      ],
-      "techStack": ["FastAPI", "OpenCV", "TensorFlow", "Vue3", "Vite"],
-      "port": 3000,
-      "apiPort": 8000,
-      "localPath": "/Users/gaohaoran/workspace/geminicli/ultras"
-    },
-    {
-      "name": "webfront",
-      "displayName": "AI智能医疗数据库随访系统",
-      "description": "专为头部三甲医院设计的现代化医疗数据管理平台，提供多中心数据录入、智能逻辑核查、临床决策支持、随访管理等核心功能",
-      "keywords": [
-        "医疗数据库", "随访系统", "多中心", "数据录入", "智能逻辑核查",
-        "临床决策支持", "随访管理", "头部三甲医院", "数据管理", "数据分类",
-        "批量导入", "数据标准化", "数据字典", "格式规范", "校验规则",
-        "实时错误检测", "质量报告", "数据质量", "错误统计", "智能纠错",
-        "多级权限控制", "角色访问控制", "用户认证", "操作审计", "操作日志",
-        "个人信息管理", "用户资料", "偏好设置", "治疗方案推荐", "随访计划",
-        "任务管理", "科研平台", "数据导出", "统计分析", "可视化展示",
-        "数据图表", "报表", "HIS系统", "医院信息系统", "PACS系统",
-        "医学影像系统", "电子病历", "数据接口", "实时数据同步", "多系统同步",
-        "Vue3", "Vite", "Naive UI", "Pinia", "Vue Router", "Axios", "Tailwind CSS"
-      ],
-      "features": [
-        "数据管理",
-        "逻辑核查",
-        "用户管理", 
-        "数据分析",
-        "系统集成"
-      ],
-      "techStack": ["Vue3", "Vite", "Naive UI", "Pinia", "Tailwind CSS"],
-      "port": 5173,
-      "preview": "https://preview.chatmed.online/",
-      "localPath": "/Users/gaohaoran/workspace/geminicli/webfront"
     },
     {
       "name": "niuma",
@@ -202,36 +153,6 @@
       "port": 5176,
       "apiPort": 3127,
       "localPath": "/Volumes/Extreme Pro/workspace/geminicli/ai_erp_standard/ai_erp_agent"
-    },
-    {
-      "name": "makerables",
-      "displayName": "CNC创客社区Web端",
-      "description": "连接创客与创作者的社区平台，基于Next.js的全栈Web应用，提供用户认证、内容发布、富文本编辑、3D预览、OpenAPI文档等能力",
-      "keywords": [
-        "CNC", "CNC社区", "创客社区", "创作者", "社区平台", "社区项目", "Maker", "Makerables",
-        "积分", "积分系统", "积分功能", "新功能", "前端", "前端页面", "前端开发",
-        "Next.js", "React", "Prisma", "Supabase", "PostgreSQL", "TypeScript",
-        "Ant Design", "Tailwind CSS", "Tiptap", "富文本编辑", "Three.js", "3D渲染",
-        "Auth0", "身份认证", "用户登录", "OpenAPI", "API文档", "Scalar",
-        "Framer Motion", "Lucide", "SWR", "Zustand", "React Hook Form", "Zod",
-        "云存储", "S3", "AWS", "腾讯云", "AI3D", "混元", "图片裁剪", "轮播",
-        "数据可视化", "Recharts", "虚拟列表", "Cron", "定时任务", "队列"
-      ],
-      "features": [
-        "创客社区",
-        "CNC社区",
-        "积分系统",
-        "用户认证与授权",
-        "内容发布与管理",
-        "富文本编辑器",
-        "3D模型预览",
-        "OpenAPI文档",
-        "数据可视化",
-        "云存储与媒体处理"
-      ],
-      "techStack": ["Next.js", "React", "TypeScript", "Prisma", "Supabase", "Ant Design", "Tailwind CSS", "Tiptap", "Three.js"],
-      "port": 3000,
-      "localPath": "/Users/albert/workspace/geminicli/makera/makerables"
     }
   ],
   "mappingRules": {

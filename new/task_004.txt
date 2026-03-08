@@ -1,11 +1,11 @@
 # Task ID: 4
-# Title: Implement user points redemption logic
+# Title: Develop backend API for competition data
 # Status: pending
-# Dependencies: 2 (pending)
-# Priority: high
-# Description: Develop the functionality to allow users to redeem points for rewards or services within the CNC community.
+# Dependencies: 1 (pending)
+# Priority: medium
+# Description: Create an API endpoint to fetch and manage competition-related data.
 # Details:
-Write functions to deduct points from the user's balance when they redeem rewards. Ensure sufficient points are available before processing the redemption.
+Use Prisma and Supabase to define the database schema and implement CRUD operations for competition data.
 
 # Test Strategy:
-Simulate reward redemptions and verify that points are correctly deducted and insufficient balance cases are handled gracefully.
+Validate the API endpoints using Postman or automated tests.

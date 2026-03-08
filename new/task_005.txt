@@ -1,11 +1,11 @@
 # Task ID: 5
-# Title: Develop API endpoints for points management
+# Title: Integrate competition data with frontend
 # Status: pending
 # Dependencies: 3 (pending), 4 (pending)
 # Priority: high
-# Description: Create RESTful API endpoints to handle operations related to user points, such as fetching balance, earning points, and redeeming points.
+# Description: Connect the frontend to the backend API to display competition data.
 # Details:
-Implement endpoints like GET /points/balance, POST /points/earn, and POST /points/redeem. Ensure proper authentication and validation mechanisms are in place.
+Fetch competition data from the API and render it dynamically in the UI using React.
 
 # Test Strategy:
-Use tools like Postman to test each endpoint with various inputs and validate responses against expected outcomes.
+Verify that the frontend correctly displays data fetched from the backend.

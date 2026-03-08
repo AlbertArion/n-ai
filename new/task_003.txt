@@ -1,11 +1,11 @@
 # Task ID: 3
-# Title: Implement user points accumulation logic
+# Title: Implement competition entry button
 # Status: pending
 # Dependencies: 2 (pending)
 # Priority: high
-# Description: Develop the functionality to allow users to earn points based on specific actions within the CNC community.
+# Description: Add a button in the points section of the homepage to access the competition module.
 # Details:
-Write functions to handle point accumulation triggered by actions like posting content, commenting, or participating in events. Update the user's points balance accordingly.
+Develop a React component for the button and integrate it into the homepage layout.
 
 # Test Strategy:
-Simulate various user actions and verify that points are correctly added to the user's balance.
+Test the button's functionality by ensuring it redirects to the correct page.

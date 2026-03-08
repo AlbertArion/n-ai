@@ -38,6 +38,21 @@ class ProjectClassifier {
 
         this.loadMappingData(); // 每次用最新 mapping，确保含 makerables 等新项目
         const normalizedRequirement = requirement.toLowerCase();
+
+        // 语义解析：CNC/创客社区直接命中 makerables，避免老师找不到
+        const cncTriggerPhrases = ['cnc', 'cnc社区', '创客社区', 'makerables', 'makerable', 'makera'];
+        const isCNCRequirement = cncTriggerPhrases.some(phrase => normalizedRequirement.includes(phrase));
+        if (isCNCRequirement) {
+            const makerablesProject = this.mappingData.projects.find(p => p.name === 'makerables');
+            if (makerablesProject) {
+                return {
+                    matchedProject: makerablesProject,
+                    confidence: 0.95,
+                    reason: '需求包含CNC/创客社区相关表述，已直接匹配到 CNC创客社区Web端'
+                };
+            }
+        }
+
         let bestMatch = {
             project: null,
             score: 0,
