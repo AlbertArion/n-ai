@@ -16,7 +16,6 @@ export class AICoder {
         this.currentProject = null;
         this.devServerProcess = null;
         this.devServerFixRetryCount = 0;
-        this.maxDevServerFixRetries = 3;
         this.isAutoFixing = false;
         this.tryRestoreCurrentProjectFromCache();
     }
@@ -166,7 +165,9 @@ export class AICoder {
     generatePrompt(taskResult, classification, taskAnalysis) {
         const project = this.currentProject;
 
-        let prompt = `请为项目"${project.displayName}"生成代码。
+        let prompt = `【重要】请全程使用中文回复：包括所有进度说明、计划摘要、总结和状态更新都必须用中文输出。代码注释和文档也请使用中文。
+
+请为项目"${project.displayName}"生成代码。
 
 项目信息：
 - 项目名称: ${project.displayName}
@@ -407,9 +408,25 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
         this.devServerFixRetryCount = 0;
 
-        const packageJsonPath = path.join(this.currentProject.localPath, 'package.json');
+        const projectRoot = this.currentProject.localPath;
+        let devServerRoot = projectRoot;
+        let packageJsonPath = path.join(projectRoot, 'package.json');
+        if (!fs.existsSync(packageJsonPath) && fs.existsSync(projectRoot) && fs.statSync(projectRoot).isDirectory()) {
+            const subdirs = fs.readdirSync(projectRoot, { withFileTypes: true })
+                .filter(d => d.isDirectory() && !d.name.startsWith('.') && d.name !== 'node_modules')
+                .map(d => d.name);
+            for (const sub of subdirs) {
+                const candidate = path.join(projectRoot, sub, 'package.json');
+                if (fs.existsSync(candidate)) {
+                    packageJsonPath = candidate;
+                    devServerRoot = path.dirname(packageJsonPath);
+                    log('info', `在子目录 ${sub}/ 中发现 package.json，将从此目录启动开发服务器`);
+                    break;
+                }
+            }
+        }
         if (!fs.existsSync(packageJsonPath)) {
-            log('info', '项目中没有package.json，跳过开发服务器启动');
+            log('info', '项目根目录及子目录中均未找到 package.json，跳过开发服务器启动');
             return;
         }
 
@@ -424,9 +441,10 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
             log('info', '检测到前端项目，异步启动开发服务器...');
             
-            // 异步启动开发服务器
+            // 异步启动开发服务器（devServerRoot 可能为子目录）
+            const rootToUse = devServerRoot;
             setTimeout(async () => {
-                await this.runDevServer();
+                await this.runDevServer(rootToUse);
             }, 1000); // 延迟1秒启动，避免阻塞主流程
 
         } catch (error) {
@@ -455,9 +473,10 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
     /**
      * 运行开发服务器
+     * @param {string} [projectRootOverride] 可选，覆盖项目路径（用于 package.json 在子目录的情况）
      */
-    async runDevServer() {
-        let projectPath = this.currentProject?.localPath;
+    async runDevServer(projectRootOverride) {
+        let projectPath = projectRootOverride ?? this.currentProject?.localPath;
         if (!projectPath && this.tryRestoreCurrentProjectFromCache()) {
             projectPath = this.currentProject?.localPath;
         }
@@ -468,7 +487,8 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
         log('info', `在项目目录启动开发服务器: ${projectPath}`);
 
-        const child = spawn('npm', ['run', 'dev'], {
+        // 传入 --no-open 避免 Vite 等自动打开系统浏览器，预览应在应用内展示
+        const child = spawn('npm', ['run', 'dev', '--', '--no-open'], {
             cwd: projectPath,
             stdio: ['pipe', 'pipe', 'pipe'],
             env: { ...process.env }
@@ -485,11 +505,15 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             }
             if (text.includes('Local:') || text.includes('localhost:') || text.includes('ready') || text.includes('started')) {
                 serverReady = true;
+                const wasFromAutoFix = this.devServerFixRetryCount > 0;
                 this.devServerFixRetryCount = 0;
                 log('info', `开发服务器就绪: ${text.trim()}`);
                 const urlMatch = text.match(/https?:\/\/localhost:\d+/);
                 if (urlMatch && this.onProgress) {
                     this.onProgress({ type: 'dev_server_ready', url: urlMatch[0] });
+                    if (wasFromAutoFix) {
+                        this.onProgress({ type: 'auto_fix_success', url: urlMatch[0] });
+                    }
                 }
             }
         });
@@ -534,28 +558,15 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             return;
         }
 
-        if (this.devServerFixRetryCount >= this.maxDevServerFixRetries) {
-            log('error', `已达到最大自动修复次数(${this.maxDevServerFixRetries})，停止重试`);
-            if (this.onProgress) {
-                this.onProgress({
-                    type: 'auto_fix_exhausted',
-                    retryCount: this.devServerFixRetryCount,
-                    maxRetries: this.maxDevServerFixRetries,
-                    errorOutput
-                });
-            }
-            return;
-        }
-
         this.isAutoFixing = true;
         this.devServerFixRetryCount++;
 
-        log('info', `🔧 开始自动修复 (第${this.devServerFixRetryCount}/${this.maxDevServerFixRetries}次)...`);
+        log('info', `🔧 开始自动修复 (第${this.devServerFixRetryCount}次)...`);
         if (this.onProgress) {
             this.onProgress({
                 type: 'auto_fix_start',
                 retryCount: this.devServerFixRetryCount,
-                maxRetries: this.maxDevServerFixRetries,
+                maxRetries: null,
                 errorOutput
             });
         }
@@ -578,9 +589,9 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             setTimeout(() => {
                 this.isAutoFixing = false;
                 log('info', '重新启动开发服务器...');
-                if (this.onProgress) {
-                    this.onProgress({ type: 'auto_fix_retry', retryCount: this.devServerFixRetryCount });
-                }
+            if (this.onProgress) {
+                this.onProgress({ type: 'auto_fix_retry', retryCount: this.devServerFixRetryCount, maxRetries: null });
+            }
                 this.runDevServer();
             }, 2000);
 
@@ -605,7 +616,9 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             ? errorOutput.slice(-3000)
             : errorOutput;
 
-        return `项目"${this.currentProject.displayName}"的开发服务器启动失败，请根据以下错误日志修复代码。
+        return `【重要】请全程使用中文回复：包括所有进度说明、计划摘要和状态更新都必须用中文输出。
+
+项目"${this.currentProject.displayName}"的开发服务器启动失败，请根据以下错误日志修复代码。
 
 项目信息：
 - 项目名称: ${this.currentProject.displayName}

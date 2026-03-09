@@ -1,11 +1,11 @@
 # Task ID: 3
-# Title: Implement basic page routing
+# Title: Add README file
 # Status: pending
 # Dependencies: 1 (pending)
-# Priority: high
-# Description: Set up routing for key pages such as Home, Community, and Profile.
+# Priority: medium
+# Description: Create a README file with basic project information.
 # Details:
-Use Next.js dynamic routing to create pages for Home, Community, and Profile. Ensure navigation between pages works smoothly.
+Write a README.md file in the root directory, including the project name, description, and setup instructions.
 
 # Test Strategy:
-Navigate through each page and verify that the correct content is displayed without errors.
+Ensure the README file is present and contains all required sections.

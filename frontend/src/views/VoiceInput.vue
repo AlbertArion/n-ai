@@ -52,16 +52,17 @@
       </div>
     </el-drawer>
 
-    <!-- 右侧预览抽屉：PRD 文件 + 开发服务器，支持拖拽调整宽度 -->
+    <!-- 预览抽屉：移动端从下方弹出，web 端从右侧滑出 -->
     <el-drawer
       v-model="previewDrawerVisible"
       title="预览"
-      direction="rtl"
-      :size="previewDrawerSize"
-      class="preview-drawer"
+      :direction="previewDrawerDirection"
+      :size="previewDrawerSizeComputed"
+      :class="['preview-drawer', { 'preview-drawer--mobile': isMobile }]"
     >
       <div class="preview-drawer-inner">
         <div
+          v-if="!isMobile"
           class="preview-drawer-resize-handle"
           title="拖拽调整宽度"
           @mousedown.prevent="onPreviewResizeStart"
@@ -138,9 +139,9 @@
                 <!-- PRD 区域 -->
                 <div class="prd-tasks-section">
                   <div class="section-title">📋 PRD 需求</div>
-                  <div v-if="parsedPRD.length" class="prd-cards">
+                  <div v-if="parsedPRDLatest.length" class="prd-cards">
                 <div
-                  v-for="(block, idx) in parsedPRD"
+                  v-for="(block, idx) in parsedPRDLatest"
                   :key="idx"
                   class="prd-card"
                   :class="{ 'no-match': !block.matched }"
@@ -424,12 +425,28 @@
                   <div class="dev-server-header">
                     <span class="dev-server-title">🖥️ {{ message.devServer.projectName || '项目' }} 预览</span>
                     <div class="dev-server-actions">
-                      <el-button v-if="!message.devServer.running" size="small" type="success" @click="startDevServer">
+                      <el-button
+                        v-if="!message.devServer.running"
+                        size="small"
+                        type="success"
+                        :loading="devServerStarting"
+                        @click="startDevServer"
+                      >
                         ▶ 启动
                       </el-button>
-                      <el-button v-else size="small" type="danger" @click="stopDevServer">
-                        ⏹ 停止
-                      </el-button>
+                      <template v-else>
+                        <el-button
+                          size="small"
+                          type="primary"
+                          :loading="devServerRestarting"
+                          @click="restartDevServerAndOpenPreview"
+                        >
+                          🔄 重启
+                        </el-button>
+                        <el-button size="small" type="danger" @click="stopDevServer">
+                          ⏹ 停止
+                        </el-button>
+                      </template>
                       <el-button
                         v-if="message.devServer.url"
                         size="small"
@@ -553,19 +570,32 @@
         <div class="input-container">
           <el-input
             v-model="inputText"
-            type="textarea"
-            :rows="3"
             :placeholder="isRecording ? '录音转写内容可直接在此编辑修正...' : '输入文字消息或点击录音按钮发送语音...'"
-            @keydown.enter.ctrl="sendTextMessage"
+            @keydown.enter="onInputEnter"
             @input="onInputTextChange"
+            class="chat-input-with-send"
+          >
+            <template #suffix>
+              <el-button
+                type="primary"
+                :disabled="!inputText.trim() || isProcessing"
+                :icon="Promotion"
+                circle
+                size="small"
+                class="send-btn-inner"
+                @click.stop="sendTextMessage"
+              />
+            </template>
+          </el-input>
+          <el-button
+            class="input-mic-btn"
+            :type="isRecording ? 'danger' : 'primary'"
+            :icon="isRecording ? VideoPause : Microphone"
+            circle
+            size="large"
+            @click="toggleRecording"
+            :loading="isProcessing"
           />
-          <div class="input-actions">
-            <el-button :type="isRecording ? 'danger' : 'primary'" :icon="isRecording ? 'VideoPause' : 'Microphone'"
-              circle size="large" @click="toggleRecording" :loading="isProcessing" />
-            <el-button type="primary" @click="sendTextMessage" :disabled="!inputText.trim() || isProcessing">
-              发送
-            </el-button>
-          </div>
         </div>
 
         <!-- 录音状态显示：转写内容已在上方输入框中，可随时编辑 -->
@@ -605,7 +635,8 @@ import {
   Document,
   DocumentAdd,
   Monitor,
-  View
+  View,
+  Promotion
 } from '@element-plus/icons-vue'
 import { useSpeechStore } from '@/stores/speech'
 import { useMedicalSpeechAPI } from '@/composables/useMedicalSpeechAPI'
@@ -653,6 +684,17 @@ const previewDrawerTab = ref('prd_tasks')
 const previewDrawerSize = ref('45%')
 const PREVIEW_DRAWER_MIN_PX = 320
 const PREVIEW_DRAWER_MAX_PCT = 80
+
+/** 移动端：≤768px 时侧边栏展示在下方 */
+const isMobile = ref(typeof window !== 'undefined' && window.innerWidth <= 768)
+const MOBILE_BREAKPOINT = 768
+function checkMobile() {
+  isMobile.value = window.innerWidth <= MOBILE_BREAKPOINT
+}
+/** 预览抽屉方向：移动端 btt 从下方，web 端 rtl 从右侧 */
+const previewDrawerDirection = computed(() => (isMobile.value ? 'btt' : 'rtl'))
+/** 预览抽屉尺寸：移动端为高度 70%，web 端为宽度 */
+const previewDrawerSizeComputed = computed(() => (isMobile.value ? '70%' : previewDrawerSize.value))
 
 function getPreviewDrawerWidthPx() {
   const s = previewDrawerSize.value
@@ -790,6 +832,11 @@ function parsePRDContent(raw) {
 }
 
 const parsedPRD = computed(() => parsePRDContent(prdContent.value))
+/** 仅展示最新一条 PRD 需求 */
+const parsedPRDLatest = computed(() => {
+  const arr = parsedPRD.value
+  return arr.length ? [arr[0]] : []
+})
 let speechRecognition = null
 
 const STORAGE_KEY = 'niuma_chat_conversations'
@@ -818,6 +865,7 @@ const createNewConversation = (title = '新对话') => {
     id,
     title: title.slice(0, 40) + (title.length > 40 ? '...' : ''),
     messages: [],
+    lockedProject: null,
     createdAt: new Date()
   }
   conversations.value.push(conv)
@@ -886,6 +934,7 @@ const loadFromStorage = () => {
             id: 'conv_migrated',
             title: title + (title.length >= 40 ? '...' : ''),
             messages: msgs,
+            lockedProject: null,
             createdAt: new Date(msgs[0]?.timestamp || Date.now())
           }]
           currentConversationId.value = 'conv_migrated'
@@ -956,6 +1005,7 @@ const STEP_LABELS = {
   generate_tasks: '📝 AI 拆解任务',
   ai_coding: '🤖 AI 代码生成',
   dev_server: '🖥️ 启动开发服务器',
+  auto_fix: '🔧 自动修复',
   done: '✅ 全部完成',
   error: '❌ 处理出错'
 }
@@ -1115,6 +1165,11 @@ const connectWorkflowWs = () => {
           const step = wf.steps.find(s => s.id === 'generate_tasks')
           if (step && !step.tasks) step.tasks = data.result.taskResult.tasks
         }
+        // 同一对话内锁定项目：后续输入将直接命中此项目继续开发或修复
+        const mp = data.result?.classification?.matchedProject
+        if (mp && currentConversation.value) {
+          currentConversation.value.lockedProject = mp
+        }
         currentWorkflowMsg = null
       } else if (data.type === 'error') {
         handleWorkflowError(data.message)
@@ -1272,6 +1327,8 @@ const handleDevServerStarting = (data) => {
 }
 
 const handleDevServerReady = (data) => {
+  devServerStarting.value = false
+  devServerRestarting.value = false
   const wf = findWorkflowMsgWithDevServer()
   if (wf) {
     wf.devServer.url = data.url
@@ -1300,11 +1357,16 @@ const handleDevServerStopped = () => {
   }
 }
 
+const devServerStarting = ref(false)
+const devServerRestarting = ref(false)
+
 const startDevServer = async () => {
   try {
+    devServerStarting.value = true
     await fetch('http://localhost:3002/api/aicoder/start-dev-server', { method: 'POST' })
   } catch (e) {
     ElMessage.error('启动开发服务器失败')
+    devServerStarting.value = false
   }
 }
 
@@ -1313,6 +1375,21 @@ const stopDevServer = async () => {
     await fetch('http://localhost:3002/api/aicoder/stop-dev-server', { method: 'POST' })
   } catch (e) {
     ElMessage.error('停止开发服务器失败')
+  }
+}
+
+/** 重启开发服务器并打开预览：停止 → 等待 → 启动 → 打开预览 */
+const restartDevServerAndOpenPreview = async () => {
+  try {
+    devServerRestarting.value = true
+    await fetch('http://localhost:3002/api/aicoder/stop-dev-server', { method: 'POST' })
+    await new Promise(r => setTimeout(r, 2000))
+    await fetch('http://localhost:3002/api/aicoder/start-dev-server', { method: 'POST' })
+    openDevPreview()
+    ElMessage.success('开发服务器正在重启，稍候即可预览')
+  } catch (e) {
+    ElMessage.error('重启开发服务器失败')
+    devServerRestarting.value = false
   }
 }
 
@@ -1358,9 +1435,11 @@ onMounted(async () => {
       previewHeightObserver.observe(panel)
     }
   })
+  window.addEventListener('resize', checkMobile)
 })
 
 onUnmounted(() => {
+  window.removeEventListener('resize', checkMobile)
   if (previewHeightObserver && previewPanelEl) {
     previewHeightObserver.unobserve(previewPanelEl)
     previewHeightObserver = null
@@ -1412,6 +1491,11 @@ const loadAvailableVoices = async () => {
 }
 
 /** 输入框内容变化时，若在录音中且为用户手动编辑，则标记不再自动覆盖 */
+const onInputEnter = (e) => {
+  e.preventDefault()
+  sendTextMessage()
+}
+
 const onInputTextChange = () => {
   if (isRecording.value && !isSyncingTranscriptToInput) {
     userHasEditedTranscript.value = true
@@ -1844,6 +1928,7 @@ const sendToAI = async (userMessage) => {
       },
       userContext: {
         currentProject: getCurrentProjectContext(),
+        lockedProject: getCurrentProjectContext(),
         userPreferences: getUserPreferences()
       }
     })
@@ -1936,7 +2021,7 @@ const clearResult = () => {
 }
 
 const getCurrentProjectContext = () => {
-  return 'medical'
+  return currentConversation.value?.lockedProject ?? null
 }
 
 const getUserPreferences = () => {
@@ -2654,42 +2739,59 @@ const particleStyle = (i) => {
 .input-container {
   display: flex;
   gap: 12px;
-  align-items: flex-end;
+  align-items: center;
 }
 
-.input-container :deep(.el-textarea__inner) {
+.chat-input-with-send {
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-input-with-send :deep(.el-input__wrapper) {
   background: var(--bg-card) !important;
   border: 1px solid var(--border-subtle) !important;
   border-radius: var(--radius-sm) !important;
-  color: var(--text-primary) !important;
-  font-size: 14px !important;
-  padding: 12px 16px !important;
-  resize: none !important;
+  box-shadow: none !important;
+  padding: 8px 12px !important;
 }
 
-.input-container :deep(.el-textarea__inner):focus {
+.chat-input-with-send :deep(.el-input__suffix) {
+  align-items: center;
+}
+
+.chat-input-with-send :deep(.el-input__inner) {
+  color: var(--text-primary) !important;
+  font-size: 14px !important;
+}
+
+.chat-input-with-send :deep(.el-input__suffix .send-btn-inner) {
+  background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
+  border: none !important;
+  color: var(--bg-primary) !important;
+  margin-left: 4px;
+}
+
+.chat-input-with-send :deep(.el-input__suffix .send-btn-inner:hover:not(:disabled)) {
+  box-shadow: 0 2px 8px rgba(0, 212, 255, 0.3) !important;
+}
+
+.chat-input-with-send :deep(.el-input__wrapper:hover),
+.chat-input-with-send :deep(.el-input__wrapper.is-focus) {
   border-color: var(--accent-cyan) !important;
   box-shadow: 0 0 0 2px rgba(0, 212, 255, 0.08) !important;
 }
 
-.input-actions {
-  display: flex;
-  gap: 8px;
-  align-items: center;
+.input-mic-btn {
+  flex-shrink: 0;
 }
 
-.input-actions :deep(.el-button--primary) {
+.input-mic-btn.el-button--primary {
   background: linear-gradient(135deg, var(--accent-cyan), var(--accent-teal)) !important;
   border: none !important;
   color: var(--bg-primary) !important;
-  font-weight: 600 !important;
 }
 
-.input-actions :deep(.el-button--primary:hover) {
-  box-shadow: 0 4px 16px rgba(0, 212, 255, 0.3) !important;
-}
-
-.input-actions :deep(.el-button--danger) {
+.input-mic-btn.el-button--danger {
   background: linear-gradient(135deg, var(--accent-rose), #e11d48) !important;
   border: none !important;
 }
@@ -4019,18 +4121,20 @@ const particleStyle = (i) => {
   }
 
   .input-container {
-    flex-direction: column;
-    align-items: stretch;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: nowrap;
   }
 
-  .input-actions {
-    justify-content: center;
-    gap: 12px;
+  .chat-input-with-send {
+    flex: 1;
+    min-width: 0;
   }
 
-  .input-actions .el-button {
-    min-width: 48px;
-    min-height: 48px;
+  .input-mic-btn {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
   }
 }
 
@@ -4084,10 +4188,22 @@ const particleStyle = (i) => {
     font-size: 10px;
   }
 
-  /* 预览抽屉小屏全宽 */
-  .preview-drawer :deep(.el-drawer) {
+  /* 预览抽屉小屏：右侧抽屉时全宽 */
+  .preview-drawer:not(.preview-drawer--mobile) :deep(.el-drawer) {
     width: 100% !important;
     max-width: 100%;
   }
+}
+
+/* 移动端：预览抽屉从下方弹出 */
+.preview-drawer--mobile :deep(.el-drawer) {
+  width: 100% !important;
+  max-width: 100%;
+  border-radius: 16px 16px 0 0;
+  max-height: 85vh;
+}
+
+.preview-drawer--mobile .preview-drawer-inner {
+  padding-bottom: env(safe-area-inset-bottom, 0);
 }
 </style>

@@ -1,11 +1,11 @@
 # Task ID: 1
-# Title: Set up project directory structure
+# Title: Create project directory
 # Status: pending
 # Dependencies: None
 # Priority: high
-# Description: Create the initial folder structure for the pet community frontend project.
+# Description: Set up the initial directory structure for the AI Coding Community project.
 # Details:
-Initialize a new Next.js project using `create-next-app`. Organize folders for components, pages, styles, and assets. Ensure TypeScript is enabled.
+Create a root directory named 'ai_coding_community' and subdirectories such as 'src', 'tests', and 'docs'. Ensure proper naming conventions are followed.
 
 # Test Strategy:
-Verify that the project builds successfully and the folder structure matches the planned design.
+Verify that the directory structure exists and matches the specified layout.

@@ -1,11 +1,11 @@
 # Task ID: 2
-# Title: Configure Tailwind CSS for styling
+# Title: Initialize version control system
 # Status: pending
 # Dependencies: 1 (pending)
 # Priority: high
-# Description: Set up Tailwind CSS to handle styling for the pet community frontend.
+# Description: Set up Git repository for the AI Coding Community project.
 # Details:
-Install Tailwind CSS and configure it in the project. Add necessary plugins and set up a global CSS file for consistent styling.
+Run `git init` in the root directory. Create a .gitignore file to exclude unnecessary files like IDE configs and build artifacts.
 
 # Test Strategy:
-Check that Tailwind classes are applied correctly and styles render as expected in the browser.
+Check if the Git repository is initialized and the .gitignore file is correctly configured.

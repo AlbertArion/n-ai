@@ -14,9 +14,36 @@ import chalk from 'chalk';
  * @param {string} knowledgeBasePath - 业务知识文档的可选路径
  * @param {string} [prdContent] - 可选的 PRD 内容，若提供则优先使用（用于只解析最新需求块）
  */
+/**
+ * 清除旧的 tasks.json 及 task_001.txt 等拆分文件，避免遗留上一次结果
+ * @param {string} tasksPath - tasks.json 路径
+ * @param {string} outputDir - 任务文件输出目录
+ */
+function clearExistingTasks(tasksPath, outputDir) {
+    try {
+        if (fs.existsSync(tasksPath)) {
+            fs.unlinkSync(tasksPath);
+            log('info', '已清除旧 tasks.json');
+        }
+        if (fs.existsSync(outputDir)) {
+            const files = fs.readdirSync(outputDir);
+            const taskFiles = files.filter((f) => /^task_\d{3}\.txt$/.test(f));
+            taskFiles.forEach((f) => {
+                fs.unlinkSync(path.join(outputDir, f));
+                log('info', `已清除旧任务文件: ${f}`);
+            });
+        }
+    } catch (e) {
+        log('warn', `清除旧任务文件时出错: ${e.message}`);
+    }
+}
+
 export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath = null, prdContent = null) {
     try {
         log('info', `Parsing PRD file: ${prdPath}`);
+
+        const tasksDir = path.dirname(tasksPath);
+        clearExistingTasks(tasksPath, tasksDir);
 
         // 优先使用传入的 prdContent，否则从文件读取
         const content = prdContent != null
@@ -45,7 +72,6 @@ export async function parsePRD(prdPath, tasksPath, numTasks, knowledgeBasePath =
         }
 
         // 如果目录不存在，创建目录
-        const tasksDir = path.dirname(tasksPath);
         if (!fs.existsSync(tasksDir)) {
             fs.mkdirSync(tasksDir, { recursive: true });
         }

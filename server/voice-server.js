@@ -317,6 +317,20 @@ app.post('/api/voice-to-prd', async (req, res) => {
 
         log('info', `收到语音转文字内容: ${text.substring(0, 100)}...`);
 
+        // 同一聊天锁定项目：若有 lockedProject 则写入，供 prd-monitor 后续直接命中
+        const lockedProject = userContext?.lockedProject;
+        if (lockedProject && typeof lockedProject === 'object' && lockedProject.localPath) {
+            try {
+                const lockedPath = path.join(__dirname, '..', 'new', 'locked-project.json');
+                const dir = path.dirname(lockedPath);
+                if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+                fs.writeFileSync(lockedPath, JSON.stringify(lockedProject, null, 2), 'utf8');
+                log('info', `已写入锁定项目: ${lockedProject.displayName || lockedProject.name}`);
+            } catch (e) {
+                log('warn', `写入 locked-project.json 失败: ${e.message}`);
+            }
+        }
+
         // 阶段1: 使用多领域语音增强器优化识别结果（自动检测领域或使用指定领域）
         const speechEnhancement = await domainSpeechEnhancer.enhanceSpeechRecognition({
             rawText: text,

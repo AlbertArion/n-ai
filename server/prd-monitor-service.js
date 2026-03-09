@@ -231,9 +231,10 @@ class PRDMonitorService {
      */
     extractLatestRequirement(content) {
         if (!content || !content.trim()) return '';
-        // 以双分隔线为块边界，取第一块
-        const blocks = content.split(/\n\n={60,}\n\n={60,}\n\n/);
-        return blocks[0].trim();
+        // 以块开始标记为边界：多个换行 + =行 + 📅 需求时间
+        // prd-enhancer 写入时块间为 \n\n\n={80}\n，原正则 \n\n={60,}\n\n 与实际不符，导致 split 返回全文
+        const blocks = content.split(/\n\n+={60,}\n📅 需求时间/);
+        return (blocks[0] || '').trim();
     }
 
     async handlePRDChange(filePath) {
@@ -313,14 +314,36 @@ class PRDMonitorService {
             const analysis = await this.analyzePRDContent(latestContent);
             this.broadcastProgress('analyze_prd', 'completed', `分析完成: ${analysis.type === 'new_module' ? '新增模块' : analysis.type === 'iteration' ? '迭代优化' : '需求分析'}`);
 
-            // 2. 项目分类（规则 + 大模型语义）
+            // 2. 项目分类：同一聊天锁定项目优先，否则规则 + 大模型语义
             this.broadcastProgress('classify_project', 'running', '正在匹配目标项目...');
-            let classification = await this.projectClassifier.classifyRequirement(latestContent);
-            const projectName = classification.matchedProject?.displayName || '未匹配';
-            const confidence = (classification.confidence * 100).toFixed(1);
-            this.broadcastProgress('classify_project', 'completed', `匹配项目: ${projectName} (${confidence}%)`);
+            let classification;
+            let usedLockedProject = false;
+            const lockedPath = path.join(__dirname, '..', 'new', 'locked-project.json');
+            if (fs.existsSync(lockedPath)) {
+                try {
+                    const locked = JSON.parse(fs.readFileSync(lockedPath, 'utf8'));
+                    fs.unlinkSync(lockedPath);
+                    classification = {
+                        matchedProject: locked,
+                        confidence: 1,
+                        reason: '同一聊天锁定项目，直接命中'
+                    };
+                    usedLockedProject = true;
+                    log('info', `使用锁定项目: ${locked.displayName || locked.name}`);
+                    this.broadcastProgress('classify_project', 'completed', `命中锁定项目: ${classification.matchedProject.displayName || classification.matchedProject.name}`);
+                } catch (e) {
+                    log('warn', `读取 locked-project.json 失败: ${e.message}，回退到分类`);
+                    classification = await this.projectClassifier.classifyRequirement(latestContent);
+                }
+            }
+            if (!usedLockedProject) {
+                classification = await this.projectClassifier.classifyRequirement(latestContent);
+                const projectName = classification.matchedProject?.displayName || '未匹配';
+                const confidence = (classification.confidence * 100).toFixed(1);
+                this.broadcastProgress('classify_project', 'completed', `匹配项目: ${projectName} (${confidence}%)`);
+            }
 
-            // 未匹配到项目时，在配置的根目录下新建项目目录，作为新项目根目录继续流程
+            // 未匹配到项目时，在配置的根目录下新建项目目录
             if (!classification.matchedProject) {
                 log('info', '未找到匹配项目，将在根目录下创建新项目并继续流程');
                 const basePath = CONFIG.NEW_PROJECT_BASE_PATH;
@@ -583,13 +606,24 @@ class PRDMonitorService {
                     });
                     break;
 
+                case 'auto_fix_success':
+                    this.broadcastProgress('auto_fix', 'completed', `自动修复成功，开发服务器已就绪: ${event.url}`);
+                    this.broadcastToClients({
+                        type: 'auto_fix_success',
+                        url: event.url,
+                        timestamp
+                    });
+                    break;
+
                 case 'dev_server_stopped':
                     this.broadcastToClients({ type: 'dev_server_stopped', timestamp });
                     break;
 
                 case 'auto_fix_start':
-                    this.broadcastProgress('auto_fix', 'running',
-                        `开发服务器启动失败，正在自动修复 (${event.retryCount}/${event.maxRetries})...`);
+                    const fixProgressMsg = event.maxRetries != null
+                        ? `开发服务器启动失败，正在自动修复 (${event.retryCount}/${event.maxRetries})...`
+                        : `开发服务器启动失败，正在自动修复 (第${event.retryCount}次)...`;
+                    this.broadcastProgress('auto_fix', 'running', fixProgressMsg);
                     this.broadcastToClients({
                         type: 'auto_fix_start',
                         retryCount: event.retryCount,
