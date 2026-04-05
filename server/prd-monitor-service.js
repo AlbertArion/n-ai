@@ -307,6 +307,29 @@ class PRDMonitorService {
             // --- 工作流进度广播 ---
             this.broadcastProgress('extract_requirement', 'completed', '已提取最新需求块');
 
+            // 快速路径：开发服务器已运行 + 用户消息是修复/调整类 → 跳过任务拆解，直接 AI 修复
+            if (this.aiCoder.currentProject && this.isFollowUpFixMessage(latestContent)) {
+                log('info', '检测到追问修复类消息，走轻量级修复路径');
+                this.broadcastProgress('analyze_prd', 'completed', '追问修复模式：跳过任务拆解');
+                this.broadcastProgress('classify_project', 'completed',
+                    `使用当前项目: ${this.aiCoder.currentProject.displayName}`);
+                this.broadcastProgress('generate_tasks', 'completed', '追问修复模式：跳过任务生成');
+                this.broadcastProgress('ai_coding', 'running', '正在调用AI修复...');
+
+                this.setupDevServerProgress();
+                try {
+                    const fixResult = await this.aiCoder.fixWithUserMessage(latestContent);
+                    this.broadcastProgress('ai_coding', 'completed', 'AI修复完成');
+                    this.broadcastProgress('done', 'completed', '修复处理完成');
+                    this.broadcastToClients({ type: 'processing_complete', result: fixResult });
+                    return fixResult;
+                } catch (error) {
+                    log('error', `追问修复失败: ${error.message}`);
+                    this.broadcastProgress('ai_coding', 'error', `修复失败: ${error.message}`);
+                    throw error;
+                }
+            }
+
             log('info', '开始分析PRD内容...');
             this.broadcastProgress('analyze_prd', 'running', '正在分析需求内容...');
 
@@ -467,6 +490,31 @@ class PRDMonitorService {
             clearLogListener();
             this.isProcessing = false;
         }
+    }
+
+    /**
+     * 判断用户消息是否为追问修复/微调类（而非全新需求）
+     * 特征：已有项目上下文 + 消息内容为修复、调整、bug 等
+     */
+    isFollowUpFixMessage(content) {
+        if (!this.aiCoder.currentProject) return false;
+
+        const text = (content || '').trim();
+        // 消息较短（一般修复描述不会太长）且包含修复相关关键词
+        const fixKeywords = [
+            '修复', '修改', '改一下', '改下', '调整', '调一下',
+            'bug', 'fix', '报错', '错误', '出错', '问题',
+            '不对', '不行', '不生效', '不显示', '不正确', '不工作',
+            '缺少', '缺失', '缺了', '少了', '找不到', '不存在',
+            '样式', '颜色', '大小', '位置', '布局', '对齐',
+            '加上', '去掉', '删掉', '换成', '改为', '替换',
+            '点击没反应', '页面白屏', '加载失败', '图片',
+        ];
+        const hasFixKeyword = fixKeywords.some(kw => text.includes(kw));
+        // 短消息（< 200 字）+ 关键词命中 → 视为追问修复
+        if (text.length < 200 && hasFixKeyword) return true;
+
+        return false;
     }
 
     async analyzePRDContent(content) {

@@ -15,6 +15,7 @@ export class AICoder {
         this.isProcessing = false;
         this.currentProject = null;
         this.devServerProcess = null;
+        this.devServerRoot = null; // 实际运行 dev server 的目录（可能是子目录）
         this.devServerFixRetryCount = 0;
         this.isAutoFixing = false;
         this.tryRestoreCurrentProjectFromCache();
@@ -441,11 +442,12 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
             log('info', '检测到前端项目，异步启动开发服务器...');
             
-            // 异步启动开发服务器（devServerRoot 可能为子目录）
+            // 记住实际的 dev server 目录，重启时复用
+            this.devServerRoot = devServerRoot;
             const rootToUse = devServerRoot;
             setTimeout(async () => {
                 await this.runDevServer(rootToUse);
-            }, 1000); // 延迟1秒启动，避免阻塞主流程
+            }, 1000);
 
         } catch (error) {
             log('error', `检查package.json失败: ${error.message}`);
@@ -476,14 +478,17 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
      * @param {string} [projectRootOverride] 可选，覆盖项目路径（用于 package.json 在子目录的情况）
      */
     async runDevServer(projectRootOverride) {
-        let projectPath = projectRootOverride ?? this.currentProject?.localPath;
+        // 优先级: 显式传参 > 上次记住的子目录 > currentProject
+        let projectPath = projectRootOverride ?? this.devServerRoot ?? this.currentProject?.localPath;
         if (!projectPath && this.tryRestoreCurrentProjectFromCache()) {
-            projectPath = this.currentProject?.localPath;
+            projectPath = this.devServerRoot ?? this.currentProject?.localPath;
         }
         if (!projectPath) {
             log('error', '无法启动开发服务器: 未设置项目路径。请重新发送需求以恢复项目上下文');
             return;
         }
+        // 更新记忆
+        this.devServerRoot = projectPath;
 
         log('info', `在项目目录启动开发服务器: ${projectPath}`);
 
@@ -496,6 +501,8 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
 
         let errorOutput = '';
         let serverReady = false;
+        let runtimeErrorBuffer = '';
+        let runtimeErrorTimer = null;
 
         child.stdout.on('data', (data) => {
             const text = data.toString();
@@ -503,6 +510,7 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             if (this.onProgress) {
                 this.onProgress({ type: 'dev_server_output', text });
             }
+
             if (text.includes('Local:') || text.includes('localhost:') || text.includes('ready') || text.includes('started')) {
                 serverReady = true;
                 const wasFromAutoFix = this.devServerFixRetryCount > 0;
@@ -516,6 +524,25 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
                     }
                 }
             }
+
+            // 检测 Vite 运行时错误（服务器已启动但页面有编译/导入错误）
+            const hasViteRuntimeError = text.includes('[vite] Internal server error')
+                || text.includes('Pre-transform error')
+                || text.includes('Failed to resolve import')
+                || text.includes('SyntaxError:')
+                || text.includes('TypeError:');
+
+            if (serverReady && hasViteRuntimeError) {
+                runtimeErrorBuffer += text;
+                if (runtimeErrorTimer) clearTimeout(runtimeErrorTimer);
+                // 收集 3 秒内的错误输出后触发热修复（不停服务器，靠 HMR 生效）
+                runtimeErrorTimer = setTimeout(() => {
+                    log('warn', '检测到 Vite 运行时错误，保持服务器运行，触发热修复');
+                    const capturedError = runtimeErrorBuffer;
+                    runtimeErrorBuffer = '';
+                    this.hotFixRuntimeError(capturedError);
+                }, 3000);
+            }
         });
 
         child.stderr.on('data', (data) => {
@@ -525,11 +552,30 @@ qwen -m qwen3-coder-plus -y -p "${prompt.replace(/"/g, '\\"')}"`;
             if (this.onProgress) {
                 this.onProgress({ type: 'dev_server_output', text });
             }
+
+            const hasViteRuntimeError = text.includes('[vite] Internal server error')
+                || text.includes('Pre-transform error')
+                || text.includes('Failed to resolve import');
+
+            if (serverReady && hasViteRuntimeError) {
+                runtimeErrorBuffer += text;
+                if (runtimeErrorTimer) clearTimeout(runtimeErrorTimer);
+                runtimeErrorTimer = setTimeout(() => {
+                    log('warn', '检测到 Vite 运行时错误(stderr)，保持服务器运行，触发热修复');
+                    const capturedError = runtimeErrorBuffer;
+                    runtimeErrorBuffer = '';
+                    this.hotFixRuntimeError(capturedError);
+                }, 3000);
+            }
         });
 
         child.on('close', (code) => {
             log('info', `开发服务器进程退出，退出码: ${code}`);
             this.devServerProcess = null;
+            if (runtimeErrorTimer) {
+                clearTimeout(runtimeErrorTimer);
+                runtimeErrorTimer = null;
+            }
             if (this.onProgress) {
                 this.onProgress({ type: 'dev_server_stopped' });
             }
@@ -638,6 +684,93 @@ ${truncatedError}
 5. 如果是ORM/Schema相关的错误（如Prisma），确保双向关系都已正确声明
 6. 如果是依赖缺失，运行安装命令
 7. 所有注释使用中文`;
+    }
+
+    /**
+     * 用户追问式修复：用户描述 bug → AI 直接修复 → 重启开发服务器
+     * 跳过 PRD/任务拆解的完整流程，适合轻量级 bug 修复和功能微调
+     */
+    async fixWithUserMessage(userMessage) {
+        if (this.isAutoFixing) {
+            log('warn', '已有修复任务在执行，跳过');
+            throw new Error('正在修复中，请稍后再试');
+        }
+
+        const projectPath = this.currentProject?.localPath;
+        if (!projectPath) {
+            throw new Error('未设置当前项目，请先发送需求生成代码');
+        }
+
+        this.isAutoFixing = true;
+        this.devServerFixRetryCount++;
+
+        try {
+            log('info', `🔧 用户追问修复: ${userMessage.slice(0, 80)}...`);
+            if (this.onProgress) {
+                this.onProgress({
+                    type: 'auto_fix_start',
+                    retryCount: this.devServerFixRetryCount,
+                    maxRetries: null,
+                    errorOutput: userMessage
+                });
+            }
+
+            const fixPrompt = `【重要】请全程使用中文回复：包括所有进度说明、计划摘要和状态更新都必须用中文输出。
+
+项目"${this.currentProject.displayName}"的用户反馈了以下问题，请直接修复：
+
+项目信息：
+- 项目名称: ${this.currentProject.displayName}
+- 项目路径: ${this.currentProject.localPath}
+- 技术栈: ${(this.currentProject.techStack || []).join(', ')}
+
+用户反馈：
+${userMessage}
+
+要求：
+1. 仔细分析用户描述的问题
+2. 直接在项目目录中修复相关文件
+3. 确保修复后开发服务器可以正常运行
+4. 只修复与用户反馈相关的内容，不要修改无关文件
+5. 如果是资源文件缺失（如图片、字体等），请创建占位文件或移除对缺失资源的引用
+6. 所有注释使用中文`;
+
+            if (this.onProgress) {
+                this.onProgress({ type: 'auto_fix_ai_running', retryCount: this.devServerFixRetryCount });
+            }
+
+            await this.callAI(fixPrompt);
+
+            log('info', '✅ 用户追问修复完成');
+            if (this.onProgress) {
+                this.onProgress({ type: 'auto_fix_complete', retryCount: this.devServerFixRetryCount });
+            }
+
+            // 停止旧的开发服务器并重启
+            this.stopDevServer();
+            await new Promise(resolve => setTimeout(resolve, 2000));
+
+            log('info', '修复后重新启动开发服务器...');
+            if (this.onProgress) {
+                this.onProgress({ type: 'auto_fix_retry', retryCount: this.devServerFixRetryCount, maxRetries: null });
+            }
+            this.isAutoFixing = false;
+            await this.runDevServer();
+
+            return { success: true, message: '修复完成，开发服务器已重启' };
+
+        } catch (error) {
+            log('error', `用户追问修复失败: ${error.message}`);
+            this.isAutoFixing = false;
+            if (this.onProgress) {
+                this.onProgress({
+                    type: 'auto_fix_failed',
+                    retryCount: this.devServerFixRetryCount,
+                    error: error.message
+                });
+            }
+            throw error;
+        }
     }
 
     /**
